@@ -7,7 +7,8 @@ import { callFunction, ok, supabase } from '../lib/supabase'
 import { can, useMe } from '../contexts/Auth'
 import { useClasses } from '../lib/queries'
 import { classLabel } from '../components/ClassPicker'
-import { AccountActions, TempPassword } from '../components/Accounts'
+import { TempPassword } from '../components/Accounts'
+import UserActions from '../components/UserActions'
 import DeleteStudents, { type Picked } from '../components/DeleteStudents'
 import { Alert, Badge, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 
@@ -103,7 +104,8 @@ export default function Students() {
                       <option value="">Matricular em…</option>{classes.data?.map((x) => <option key={x.id} value={x.id}>{classLabel(x)}</option>)}
                     </select>)}</td>
                   <td>{s.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
-                  <td><AccountActions userId={s.profile_id} extrasFor={s.profiles.full_name} hidden={showHidden} blocked={s.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
+                  <td><UserActions userId={s.profile_id} name={s.profiles.full_name} role="student" hidden={showHidden} blocked={s.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
+                    info={[['Matrícula', s.registration_number], ['Turma', c ? classLabel(c) : 'Sem turma'], ['Conta', s.profiles.account_status === 'active' ? 'Ativa' : 'Bloqueada']]}
                     onPassword={(value) => setPassword({ user: s.registration_number, value })} onDone={() => q.refetch()} /></td>
                 </tr>
               )

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { callFunction } from '../lib/supabase'
 import { useMe } from '../contexts/Auth'
 import { Alert, Button, Modal } from './ui'
-import UserExtras from './UserExtras'
 
 export function TempPassword({ user, value, onClose }: { user: string; value: string; onClose: () => void }) {
   return (
@@ -14,8 +13,9 @@ export function TempPassword({ user, value, onClose }: { user: string; value: st
   )
 }
 
-export function AccountActions({ userId, blocked, canBlock, extrasFor, hidden = false, onPassword, onDone }:
-  { userId: string; blocked: boolean; canBlock: boolean; extrasFor?: string; hidden?: boolean; onPassword: (p: string) => void; onDone: () => void }) {
+/** Ações de conta na aba Equipe. */
+export function AccountActions({ userId, blocked, canBlock, onPassword, onDone }:
+  { userId: string; blocked: boolean; canBlock: boolean; onPassword: (p: string) => void; onDone: () => void }) {
   const me = useMe()
   const [ask, setAsk] = useState<'block' | 'unblock' | 'reset_password' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -37,7 +37,6 @@ export function AccountActions({ userId, blocked, canBlock, extrasFor, hidden = 
     <span className="flex gap-3 whitespace-nowrap">
       <button className={link} onClick={() => setAsk('reset_password')}>Nova senha</button>
       {canBlock && <button className={link} onClick={() => setAsk(blocked ? 'unblock' : 'block')}>{blocked ? 'Desbloquear' : 'Bloquear'}</button>}
-      {extrasFor && <UserExtras userId={userId} name={extrasFor} hidden={hidden} />}
       {ask && (
         <Modal title={title[ask]} onClose={() => setAsk(null)}>
           <div className="space-y-3 whitespace-normal">

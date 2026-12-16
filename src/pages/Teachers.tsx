@@ -4,10 +4,10 @@ import { X } from 'lucide-react'
 import { ok, supabase } from '../lib/supabase'
 import { can, useMe } from '../contexts/Auth'
 import { byName } from '../domain/grades'
-import { AccountActions, TempPassword } from '../components/Accounts'
+import { TempPassword } from '../components/Accounts'
 import { Alert, Badge, Button, Card, Header, State, Table } from '../components/ui'
 import { NewMember } from './Team'
-import EditEmail from '../components/EditEmail'
+import UserActions from '../components/UserActions'
 
 type Teacher = { id: string; profile_id: string; status: string; profiles: { full_name: string; account_status: string; hidden_at: string | null } }
 type Subject = { id: string; subjects: { name: string }; classes: { name: string; status: string } }
@@ -95,8 +95,9 @@ export default function Teachers() {
                     </div>
                   </td>
                   <td>{t.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
-                  <td><span className="flex min-w-64 flex-wrap items-center gap-x-3 gap-y-1 [&>span]:contents"><EditEmail userId={t.profile_id} name={t.profiles.full_name} /><AccountActions userId={t.profile_id} extrasFor={t.profiles.full_name} hidden={showHidden} blocked={t.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
-                    onPassword={(value) => setPassword({ user: t.profiles.full_name, value })} onDone={() => q.refetch()} /></span></td>
+                  <td><UserActions userId={t.profile_id} name={t.profiles.full_name} role="teacher" hidden={showHidden} blocked={t.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
+                    info={[['Turmas e disciplinas', mine.map((l) => q.data!.subjects.find((s) => s.id === l.class_subject_id)?.label).filter(Boolean).join(', ')], ['Conta', t.profiles.account_status === 'active' ? 'Ativa' : 'Bloqueada']]}
+                    onPassword={(value) => setPassword({ user: t.profiles.full_name, value })} onDone={() => q.refetch()} /></td>
                 </tr>
               )
             })}
