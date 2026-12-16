@@ -95,7 +95,7 @@ export default function Teachers() {
                     </div>
                   </td>
                   <td>{t.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
-                  <td><span className="flex flex-wrap items-center gap-3"><EditEmail userId={t.profile_id} name={t.profiles.full_name} /><AccountActions userId={t.profile_id} extrasFor={t.profiles.full_name} hidden={showHidden} blocked={t.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
+                  <td><span className="flex min-w-64 flex-wrap items-center gap-x-3 gap-y-1 [&>span]:contents"><EditEmail userId={t.profile_id} name={t.profiles.full_name} /><AccountActions userId={t.profile_id} extrasFor={t.profiles.full_name} hidden={showHidden} blocked={t.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
                     onPassword={(value) => setPassword({ user: t.profiles.full_name, value })} onDone={() => q.refetch()} /></span></td>
                 </tr>
               )
