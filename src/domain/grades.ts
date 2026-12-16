@@ -19,5 +19,5 @@ export const statusLabel: Record<string, string> = {
   failed: 'Reprovado',
 }
 export const statusTone = { approved: 'green', recovery: 'yellow', failed: 'red' } as const
-export const roleLabel: Record<string, string> = { master: 'Administrador Master', admin: 'Administrador Geral', teacher: 'Professor', student: 'Aluno' }
+export const roleLabel: Record<string, string> = { master: 'Master', admin: 'Administrador', teacher: 'Professor', student: 'Aluno' }
 export const byName = <T,>(get: (x: T) => string) => (a: T, b: T) => get(a).localeCompare(get(b), 'pt-BR')

@@ -6,6 +6,26 @@ import { isStaff, useMe } from '../contexts/Auth'
 import { useClasses, useClassSubjects, useRoster } from '../lib/queries'
 import { classLabel } from '../components/ClassPicker'
 import { Alert, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
+import EditName from '../components/EditName'
+import { exportClassesPdf } from '../lib/classPdf'
+import type { ClassRow } from '../lib/queries'
+
+function ExportPdf({ classes, label }: { classes: ClassRow[]; label: string }) {
+  const me = useMe()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function run() {
+    setBusy(true); setFailed(false)
+    try { await exportClassesPdf(classes, me.instName || 'Colégio Santo Antônio') } catch { setFailed(true) }
+    setBusy(false)
+  }
+  return (
+    <>
+      {failed && <span role="alert" className="text-sm text-red-700">Não foi possível gerar o PDF.</span>}
+      <Button variant="ghost" busy={busy} disabled={!classes.length} onClick={run}>{label}</Button>
+    </>
+  )
+}
 
 const shifts: Record<string, string> = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', integral: 'Integral' }
 
@@ -25,7 +45,7 @@ export function Classes() {
   const field = (k: keyof typeof form) => ({ className: 'field', value: form[k], onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) })
   return (
     <>
-      <Header title="Turmas">{isStaff(me) && <Button onClick={() => setCreating(true)}>Nova turma</Button>}</Header>
+      <Header title="Turmas">{isStaff(me) && <><ExportPdf classes={q.data ?? []} label="Exportar PDF" /><Button onClick={() => setCreating(true)}>Nova turma</Button></>}</Header>
       <State q={q} empty={q.data?.length === 0} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {q.data?.map((c) => (
@@ -62,6 +82,7 @@ export function ClassDetail() {
   const subjects = useClassSubjects(id)
   const roster = useRoster(id)
   const [error, setError] = useState('')
+  const [renaming, setRenaming] = useState(false)
   const extra = useQuery({
     queryKey: ['class-extra', id], enabled: staff,
     queryFn: async () => ({
@@ -91,7 +112,18 @@ export function ClassDetail() {
 
   return (
     <>
-      <Header title={c ? classLabel(c) : 'Turma'}><Link to="/turmas" className="font-bold text-brand underline">Todas as turmas</Link></Header>
+      <Header title={c ? classLabel(c) : 'Turma'}>
+        <Link to="/turmas" className="font-bold text-brand underline">Todas as turmas</Link>
+        {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar nome</Button><ExportPdf classes={[c]} label="Exportar PDF" /></>}
+      </Header>
+      {renaming && c && (
+        <EditName title="Editar nome da turma" current={c.name} onClose={() => setRenaming(false)}
+          onSave={async (name) => {
+            const { data, error } = await supabase.from('classes').update({ name }).eq('id', c.id).select('id')
+            if (error?.code === '23505') return 'Já existe uma turma com esse nome neste ano e turno.'
+            return error || !data.length ? 'Não foi possível salvar o nome.' : undefined
+          }} />
+      )}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>

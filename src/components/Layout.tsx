@@ -37,7 +37,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </NavLink>
       ))}
       <div className="mt-auto border-t border-white/15 px-2 pt-4 text-sm">
-        <p className="font-bold">{me!.name}</p><p className="text-white/60">{roleLabel[me!.role]}</p>
+        <p className="font-bold">{me!.name}</p>{me!.name !== roleLabel[me!.role] && <p className="text-white/60">{roleLabel[me!.role]}</p>}
         <button onClick={signOut} className="mt-3 flex items-center gap-2 text-white/80 hover:text-white"><LogOut className="size-4" />Sair</button>
       </div>
     </nav>

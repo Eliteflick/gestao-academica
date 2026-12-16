@@ -102,7 +102,7 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
   if (roster.isLoading || grades.isLoading || roster.error || grades.error) return <State q={roster.error || roster.isLoading ? roster : grades} />
   return (
     <Card className="space-y-4">
-      {closed && <Alert kind="info">Período encerrado. Para alterar, o Administrador Master precisa reabrir em “Encerramento”.</Alert>}
+      {closed && <Alert kind="info">Período encerrado. Para alterar, o Master precisa reabrir em “Encerramento”.</Alert>}
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
       <Table head={['Aluno', 'Matrícula', `Nota (0 a ${fmt(max)})`, 'Situação', ...(staff ? ['Dispensar'] : [])]}>
         {roster.data!.map((r, i) => {

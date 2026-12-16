@@ -82,7 +82,7 @@ export function NewMember({ onlyTeacher, onClose, onCreated }: { onlyTeacher?: b
     <Modal title={onlyTeacher ? 'Novo professor' : 'Nova conta'} onClose={onClose}>
       <div className="space-y-3">
         {!onlyTeacher && <Field label="Perfil"><select className="field" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="teacher">Professor</option>{me.role === 'master' && <option value="admin">Administrador Geral</option>}
+          <option value="teacher">Professor</option>{me.role === 'master' && <option value="admin">Administrador</option>}
         </select></Field>}
         <Field label="Nome completo"><input className="field" value={fullName} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="E-mail"><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
