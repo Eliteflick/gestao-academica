@@ -145,3 +145,14 @@ export async function exportAccessPdf(list: Access[], schoolName: string, classN
     styles: { fontSize: 10 }, columnStyles: { 2: { font: 'courier' } } })
   save(doc, `Acessos ${className}`)
 }
+
+/** Auditoria do período escolhido, em paisagem. As linhas já chegam filtradas pelo banco. */
+export async function exportAuditPdf(rows: string[][], schoolName: string, subtitle: string) {
+  const [{ jsPDF }, { autoTable }, logo] = await libs()
+  const doc = new jsPDF({ orientation: 'landscape' })
+  header(doc, logo, schoolName, 'Relatório de auditoria')
+  doc.setFontSize(9).text(`${subtitle} · ${rows.length} registro(s)`, 14, 36)
+  autoTable(doc, { ...style, startY: 41, head: [['Quando', 'Quem', 'Ação', 'Detalhe', 'Justificativa']], body: rows,
+    styles: { fontSize: 8, overflow: 'linebreak' }, columnStyles: { 0: { cellWidth: 32 }, 1: { cellWidth: 34 }, 2: { cellWidth: 36 }, 4: { cellWidth: 45 } } })
+  save(doc, `Auditoria ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}`)
+}

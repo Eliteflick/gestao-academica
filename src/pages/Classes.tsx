@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ok, supabase } from '../lib/supabase'
 import { isStaff, useMe } from '../contexts/Auth'
 import { useClasses, useClassSubjects, useRoster, type ClassRow } from '../lib/queries'
@@ -49,6 +49,7 @@ export function Classes() {
   const me = useMe()
   const qc = useQueryClient()
   const q = useClasses()
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
   const [creating, setCreating] = useState(false)
   const thisYear = new Date().getFullYear()
   const [form, setForm] = useState({ name: '', year: String(thisYear), grade_level: '1', shift: 'manha' })
@@ -66,6 +67,7 @@ export function Classes() {
   return (
     <>
       <Header title="Turmas">{isStaff(me) && <><ExportPdf classes={q.data ?? []} label="Exportar PDF" /><Button onClick={() => setCreating(true)}>Nova turma</Button></>}</Header>
+      {notice && <div className="mb-4"><Alert kind="info">{notice}</Alert></div>}
       <State q={q} empty={q.data?.length === 0} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {q.data?.map((c) => (
@@ -106,6 +108,9 @@ export function ClassDetail() {
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const navigate = useNavigate()
   const extra = useQuery({
     queryKey: ['class-extra', id], enabled: staff,
     queryFn: async () => ({
@@ -115,6 +120,14 @@ export function ClassDetail() {
     }),
   })
 
+  async function removeClass() {
+    setRemoving(true)
+    const { data, error } = await supabase.rpc('delete_class', { p_class: id })
+    setRemoving(false)
+    if (error) { setDeleting(false); return setError('Não foi possível excluir a turma.') }
+    navigate('/turmas', { replace: true, state: { notice: data === 'arquivada' ? 'Turma excluída das telas. O histórico de notas foi preservado.' : 'Turma excluída.' } })
+    await qc.invalidateQueries()
+  }
   async function addSubject(subjectId: string) {
     const { data, error } = await supabase.from('class_subjects').insert({ institution_id: me.inst, class_id: id, subject_id: subjectId, school_year_id: c!.school_year_id }).select('id').single()
     if (error) return setError('Não foi possível incluir a disciplina.')
@@ -137,9 +150,21 @@ export function ClassDetail() {
     <>
       <Header title={c ? classLabel(c) : 'Turma'} hint={c ? `${shifts[c.shift]} · Criada em ${date(c.created_on)}` : undefined}>
         <Link to="/turmas" className="font-bold text-brand underline">Todas as turmas</Link>
-        {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar turma</Button><ExportPdf classes={[c]} label="Exportar PDF" /></>}
+        {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar turma</Button><ExportPdf classes={[c]} label="Exportar PDF" /><Button variant="danger" onClick={() => setDeleting(true)}>Excluir turma</Button></>}
         {c && <ExportPdf classes={[c]} label={staff ? 'Boletim da turma (PDF)' : 'Boletim das minhas disciplinas (PDF)'} report />}
       </Header>
+      {deleting && c && (
+        <Modal title="Excluir turma?" onClose={() => !removing && setDeleting(false)}>
+          <div className="space-y-3">
+            <p><b>{classLabel(c)}</b>, com {roster.data?.length ?? 0} aluno(s), deixa de existir nas telas. Não há como desfazer.</p>
+            <p className="text-sm">Os logins dos alunos continuam e eles podem ser matriculados em outra turma. Se a turma já tiver notas ou encerramentos, eles ficam guardados no banco e na auditoria, mas somem também do boletim dos alunos.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="ghost" disabled={removing} onClick={() => setDeleting(false)}>Cancelar</Button>
+              <Button variant="danger" busy={removing} disabled={!roster.data} onClick={removeClass}>Sim, excluir</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {importing && c && <ImportStudents classId={c.id} className={classLabel(c)} enrolled={(roster.data ?? []).map((r) => r.name)} onClose={() => setImporting(false)} />}
       {renaming && c && <EditClass turma={c} onClose={() => setRenaming(false)} />}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
