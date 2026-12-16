@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ok, supabase } from './supabase'
 import { byName } from '../domain/grades'
 
-export type ClassRow = { id: string; name: string; shift: string; grade_level: number; education_stage: string; school_year_id: string; school_years: { year: number } | null }
+export type ClassRow = { id: string; name: string; shift: string; grade_level: number; education_stage: string; school_year_id: string; created_on: string; school_years: { year: number } | null }
 export type ClassSubject = { id: string; class_id: string; subjects: { name: string; code: string } }
 export type Period = { id: string; name: string; kind: 'semester' | 'bimester'; sequence: number; parent_id: string | null; rule_id: string }
 export type RosterLine = { id: string; student_id: string; name: string; registration: string }
@@ -10,7 +10,7 @@ export type RosterLine = { id: string; student_id: string; name: string; registr
 export const useClasses = () => useQuery({
   queryKey: ['classes'],
   queryFn: async () => ok(await supabase.from('classes')
-    .select('id, name, shift, grade_level, education_stage, school_year_id, school_years!classes_school_year_id_institution_id_fkey(year)')
+    .select('id, name, shift, grade_level, education_stage, school_year_id, created_on, school_years!classes_school_year_id_institution_id_fkey(year)')
     .eq('status', 'active').order('name')) as unknown as ClassRow[],
 })
 

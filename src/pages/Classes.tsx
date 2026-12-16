@@ -3,26 +3,63 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { ok, supabase } from '../lib/supabase'
 import { isStaff, useMe } from '../contexts/Auth'
-import { useClasses, useClassSubjects, useRoster } from '../lib/queries'
+import { useClasses, useClassSubjects, useRoster, type ClassRow } from '../lib/queries'
 import { classLabel } from '../components/ClassPicker'
 import { Alert, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
-import EditName from '../components/EditName'
 import ExportPdf from '../components/ExportPdf'
 
 const shifts: Record<string, string> = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', integral: 'Integral' }
+
+const date = (iso: string) => iso.split('-').reverse().join('/')
+
+/** Só Master e Administrador chegam aqui; o banco recusa os demais. */
+function EditClass({ turma, onClose }: { turma: ClassRow; onClose: () => void }) {
+  const qc = useQueryClient()
+  const today = new Date().toLocaleDateString('en-CA')
+  const [form, setForm] = useState({ name: turma.name, grade_level: String(turma.grade_level), shift: turma.shift, created_on: turma.created_on })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const badDate = !form.created_on || form.created_on > today
+  async function save() {
+    setBusy(true)
+    const { data, error } = await supabase.from('classes').update({ ...form, name: form.name.trim(), grade_level: Number(form.grade_level) }).eq('id', turma.id).select('id')
+    setBusy(false)
+    if (error?.code === '23505') return setError('Já existe uma turma com esse nome neste ano e turno.')
+    if (error || !data.length) return setError('Não foi possível salvar a turma.')
+    await qc.invalidateQueries(); onClose()
+  }
+  const field = (k: keyof typeof form) => ({ className: 'field', value: form[k], onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) })
+  return (
+    <Modal title="Editar turma" onClose={onClose}>
+      <div className="space-y-3">
+        <Field label="Nome"><input {...field('name')} /></Field>
+        <Field label="Ano ou série"><input type="number" min={1} max={9} {...field('grade_level')} /></Field>
+        <Field label="Turno"><select {...field('shift')}>{Object.entries(shifts).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Data de criação"><input type="date" max={today} {...field('created_on')} /></Field>
+        {badDate && <Alert>Data inválida</Alert>}
+        {error && <Alert>{error}</Alert>}
+        <Button className="w-full" busy={busy} disabled={!form.name.trim() || badDate} onClick={save}>Salvar</Button>
+      </div>
+    </Modal>
+  )
+}
 
 export function Classes() {
   const me = useMe()
   const qc = useQueryClient()
   const q = useClasses()
   const [creating, setCreating] = useState(false)
-  const [form, setForm] = useState({ name: '', education_stage: 'fundamental', grade_level: '1', shift: 'manha', school_year_id: '' })
+  const thisYear = new Date().getFullYear()
+  const [form, setForm] = useState({ name: '', year: String(thisYear), grade_level: '1', shift: 'manha' })
   const [error, setError] = useState('')
-  const years = useQuery({ queryKey: ['years'], queryFn: async () => ok(await supabase.from('school_years').select('id, year').order('year', { ascending: false })) })
+  const [busy, setBusy] = useState(false)
+  const badYear = !/^\d{4}$/.test(form.year) || Number(form.year) < thisYear || Number(form.year) > thisYear + 5
   async function create() {
-    const { error } = await supabase.from('classes').insert({ ...form, grade_level: Number(form.grade_level), school_year_id: form.school_year_id || years.data![0].id, institution_id: me.inst })
-    if (error) return setError('Não foi possível criar a turma. Verifique se ela já existe.')
-    setCreating(false); setError(''); qc.invalidateQueries({ queryKey: ['classes'] })
+    setBusy(true)
+    const { error } = await supabase.rpc('create_class', { p_year: Number(form.year), p_name: form.name, p_grade: Number(form.grade_level), p_shift: form.shift })
+    setBusy(false)
+    if (error) return setError(error.message === 'Ano inválido' ? 'Ano inválido' : error.code === '23505' ? 'Já existe uma turma com esse nome neste ano e turno.' : 'Não foi possível criar a turma.')
+    setCreating(false); setError(''); setForm({ ...form, name: '' }); qc.invalidateQueries()
   }
   const field = (k: keyof typeof form) => ({ className: 'field', value: form[k], onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) })
   return (
@@ -35,6 +72,7 @@ export function Classes() {
             <Card className="transition hover:border-brand hover:shadow-md">
               <p className="font-display text-2xl font-semibold">{c.name}</p>
               <p className="text-[#5d6477]">{shifts[c.shift]} · {c.school_years?.year}</p>
+              <p className="mt-1 text-sm text-[#5d6477]">Criada em {date(c.created_on)}</p>
             </Card>
           </Link>
         ))}
@@ -43,11 +81,12 @@ export function Classes() {
         <Modal title="Nova turma" onClose={() => setCreating(false)}>
           <div className="space-y-3">
             <Field label="Nome"><input {...field('name')} placeholder="Ex.: 8º B" /></Field>
-            <Field label="Ano letivo"><select {...field('school_year_id')}>{years.data?.map((y) => <option key={y.id} value={y.id}>{y.year}</option>)}</select></Field>
+            <Field label="Ano letivo"><input inputMode="numeric" maxLength={4} aria-invalid={badYear} {...field('year')} /></Field>
+            {badYear && <Alert>Ano inválido</Alert>}
             <Field label="Ano ou série"><input type="number" min={1} max={9} {...field('grade_level')} /></Field>
             <Field label="Turno"><select {...field('shift')}>{Object.entries(shifts).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             {error && <Alert>{error}</Alert>}
-            <Button className="w-full" disabled={!form.name.trim() || !years.data?.length} onClick={create}>Criar</Button>
+            <Button className="w-full" busy={busy} disabled={!form.name.trim() || badYear} onClick={create}>Criar</Button>
           </div>
         </Modal>
       )}
@@ -94,19 +133,12 @@ export function ClassDetail() {
 
   return (
     <>
-      <Header title={c ? classLabel(c) : 'Turma'}>
+      <Header title={c ? classLabel(c) : 'Turma'} hint={c ? `${shifts[c.shift]} · Criada em ${date(c.created_on)}` : undefined}>
         <Link to="/turmas" className="font-bold text-brand underline">Todas as turmas</Link>
-        {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar nome</Button><ExportPdf classes={[c]} label="Exportar PDF" /></>}
+        {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar turma</Button><ExportPdf classes={[c]} label="Exportar PDF" /></>}
         {c && <ExportPdf classes={[c]} label={staff ? 'Boletim da turma (PDF)' : 'Boletim das minhas disciplinas (PDF)'} report />}
       </Header>
-      {renaming && c && (
-        <EditName title="Editar nome da turma" current={c.name} onClose={() => setRenaming(false)}
-          onSave={async (name) => {
-            const { data, error } = await supabase.from('classes').update({ name }).eq('id', c.id).select('id')
-            if (error?.code === '23505') return 'Já existe uma turma com esse nome neste ano e turno.'
-            return error || !data.length ? 'Não foi possível salvar o nome.' : undefined
-          }} />
-      )}
+      {renaming && c && <EditClass turma={c} onClose={() => setRenaming(false)} />}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
