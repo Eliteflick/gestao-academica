@@ -201,30 +201,3 @@ export function ClassDetail() {
     </>
   )
 }
-
-export function Subjects() {
-  const me = useMe()
-  const [form, setForm] = useState({ name: '', code: '', education_stage: 'fundamental' })
-  const [error, setError] = useState('')
-  const q = useQuery({ queryKey: ['subjects'], queryFn: async () => ok(await supabase.from('subjects').select('id, name, code').eq('status', 'active').order('name')) })
-  async function create() {
-    const { error } = await supabase.from('subjects').insert({ ...form, institution_id: me.inst })
-    if (error) return setError('Não foi possível criar. O código já pode estar em uso.')
-    setForm({ ...form, name: '', code: '' }); setError(''); q.refetch()
-  }
-  return (
-    <>
-      <Header title="Disciplinas" />
-      <Card className="mb-4 grid items-end gap-3 md:grid-cols-3">
-        <Field label="Nome"><input className="field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label="Código"><input className="field" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></Field>
-        <Button disabled={!form.name.trim() || !form.code.trim()} onClick={create}>Adicionar</Button>
-      </Card>
-      {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      <Card>
-        <State q={q} empty={q.data?.length === 0} />
-        <Table head={['Nome', 'Código']}>{q.data?.map((s) => <tr key={s.id}><td className="font-semibold">{s.name}</td><td>{s.code}</td></tr>)}</Table>
-      </Card>
-    </>
-  )
-}
