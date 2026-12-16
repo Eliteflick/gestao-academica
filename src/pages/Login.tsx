@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { GraduationCap } from 'lucide-react'
+import logo from '../assets/logo-csa.png'
 import { callFunction, supabase } from '../lib/supabase'
 import { Alert, Button, Field } from '../components/ui'
 
+const slogan = 'Colégio Santo Antônio — Conhecimento, valores e educação para o futuro!'
 const schema = z.object({ user: z.string().trim().min(1, 'Preencha este campo'), password: z.string().min(1, 'Digite a senha') })
 type Form = z.infer<typeof schema>
 
@@ -31,15 +32,19 @@ export default function Login() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-ink p-12 text-white lg:flex">
-        <GraduationCap className="size-10 text-sun" />
+        <img src={logo} alt="Colégio Santo Antônio" className="w-72 rounded-2xl bg-white p-4" />
         <div>
           <p className="font-display text-5xl leading-tight font-semibold">Notas, médias e boletins em um só lugar.</p>
-          <p className="mt-4 max-w-md text-white/70">Ensino Fundamental e Médio. Cada pessoa vê apenas o que lhe cabe, e toda alteração fica registrada.</p>
+          <p className="mt-4 max-w-md text-lg text-white/80">{slogan}</p>
         </div>
         <p className="text-sm text-white/50">Protótipo com dados fictícios</p>
       </div>
       <div className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm space-y-4" noValidate>
+          <div className="text-center lg:hidden">
+            <img src={logo} alt="Colégio Santo Antônio" className="mx-auto w-56" />
+            <p className="mt-2 text-sm text-[#5d6477]">{slogan}</p>
+          </div>
           <h1 className="font-display text-3xl font-semibold">Entrar</h1>
           <div className="grid grid-cols-2 rounded-lg bg-[#e8e5dc] p-1">
             {([['Aluno', true], ['Equipe', false]] as const).map(([label, value]) => (

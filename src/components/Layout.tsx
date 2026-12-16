@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { BarChart3, BookOpen, CalendarCheck, ClipboardList, GraduationCap, History, Home, KeyRound, LogOut, Menu, PencilLine, Scale, Users, UsersRound } from 'lucide-react'
+import logo from '../assets/logo-csa.png'
 import { useAuth, type Role } from '../contexts/Auth'
 import { roleLabel } from '../domain/grades'
 
@@ -24,7 +25,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const nav = (
     <nav className="flex h-full flex-col gap-1 overflow-y-auto p-4 text-white">
-      <p className="font-display mb-4 px-2 text-xl leading-tight">{me!.instName || 'Gestão Acadêmica'}</p>
+      <img src={logo} alt={me!.instName || 'Colégio Santo Antônio'} className="mb-4 w-full shrink-0 rounded-xl bg-white p-3" />
       {items.filter((i) => i[3].includes(me!.role)).map(([to, label, Icon]) => (
         <NavLink key={label} to={to} end={to === '/'} onClick={() => setOpen(false)}
           className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 font-semibold ${isActive ? 'bg-white text-ink' : 'text-white/80 hover:bg-ink-2'}`}>
@@ -41,7 +42,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
       <aside className="sticky top-0 hidden h-screen bg-ink lg:block">{nav}</aside>
       <div className="flex items-center justify-between bg-ink p-3 text-white lg:hidden">
-        <button aria-label="Abrir menu" onClick={() => setOpen(true)}><Menu /></button><span className="font-display">Gestão Acadêmica</span><span className="w-6" />
+        <button aria-label="Abrir menu" onClick={() => setOpen(true)}><Menu /></button><span className="font-display">Colégio Santo Antônio</span><span className="w-6" />
       </div>
       {open && <div className="fixed inset-0 z-30 bg-ink/50 lg:hidden" onClick={() => setOpen(false)}><div className="h-full w-64 bg-ink" onClick={(e) => e.stopPropagation()}>{nav}</div></div>}
       <main className="min-w-0 p-4 sm:p-8">
