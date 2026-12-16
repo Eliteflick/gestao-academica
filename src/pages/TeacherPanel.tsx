@@ -6,6 +6,8 @@ import { useMe } from '../contexts/Auth'
 import { byName } from '../domain/grades'
 import { pendingByAssessment } from '../domain/pending'
 import { Badge, Card, Header, State } from '../components/ui'
+import ExportPdf from '../components/ExportPdf'
+import { useClasses } from '../lib/queries'
 
 type Subject = { id: string; class_id: string; subjects: { name: string }; classes: { name: string; status: string } }
 type Assessment = { id: string; name: string; class_subject_id: string; period_id: string; academic_periods: { name: string; sequence: number; parent_id: string | null } }
@@ -52,6 +54,7 @@ async function load() {
 
 export default function TeacherPanel() {
   const me = useMe()
+  const classRows = useClasses().data
   const q = useQuery({ queryKey: ['teacher-panel', me.id], queryFn: load })
   const total = q.data?.reduce((n, s) => n + s.periods.flatMap((p) => p.assessments).reduce((m, a) => m + a.pending, 0), 0) ?? 0
   const classes = new Set(q.data?.map((s) => s.class_id)).size
@@ -91,6 +94,9 @@ export default function TeacherPanel() {
               <Link className="mt-3 flex items-center gap-1 text-sm font-bold text-brand underline" to={`/resultados?turma=${s.class_id}&disciplina=${s.id}`}>
                 <BarChart3 className="size-4" />Médias e recuperação
               </Link>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <ExportPdf classes={classRows?.filter((c) => c.id === s.class_id) ?? []} subjectId={s.id} label="Boletim (PDF)" report />
+              </div>
             </Card>
           ))}
         </div>

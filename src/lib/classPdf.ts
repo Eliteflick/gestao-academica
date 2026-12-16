@@ -74,14 +74,15 @@ type Assessment = { id: string; name: string; period_id: string }
 /**
  * Boletim da turma: uma página (ou mais) por disciplina, com as notas lançadas.
  * As médias e a situação são as gravadas pelo banco no encerramento; nada é recalculado aqui.
+ * O banco entrega ao professor somente as disciplinas dele; `subjectId` limita a uma delas.
  */
-export async function exportReportPdf(c: ClassRow, schoolName: string) {
+export async function exportReportPdf(c: ClassRow, schoolName: string, subjectId?: string) {
   const rule = ok(await supabase.from('academic_rules').select('id').eq('school_year_id', c.school_year_id).eq('education_stage', c.education_stage).eq('status', 'active').single())
   const [[{ jsPDF }, { autoTable }, logo], periods, students, subjectRows] = await Promise.all([
     libs(),
     supabase.from('academic_periods').select('id, name, kind, sequence, parent_id').eq('rule_id', rule.id).then((r) => ok(r) as Period[]),
     roster(c.id),
-    supabase.from('class_subjects').select('id, subjects(name, code)').eq('class_id', c.id).then((r) => (ok(r) as unknown as Subject[]).sort(byName((s) => s.subjects.name))),
+    supabase.from('class_subjects').select('id, subjects(name, code)').eq('class_id', c.id).then((r) => (ok(r) as unknown as Subject[]).filter((s) => !subjectId || s.id === subjectId).sort(byName((s) => s.subjects.name))),
   ])
   const semesters = periods.filter((p) => p.kind === 'semester').sort((a, b) => a.sequence - b.sequence)
   const sequence = (id: string) => periods.find((p) => p.id === id)!.sequence
@@ -129,5 +130,5 @@ export async function exportReportPdf(c: ClassRow, schoolName: string) {
     doc.setFont('helvetica', 'normal').setFontSize(8).text('— nota ainda não lançada ou média ainda não calculada · Disp.: dispensado · * média com recuperação', 14, Math.min(lastY(doc) + 6, 196))
   })
   if (!data.length) header(doc, logo, schoolName, `${classLine(c)} · sem disciplinas cadastradas`)
-  save(doc, `boletim ${c.name}`)
+  save(doc, `boletim ${c.name}${subjectId && data[0] ? ` ${data[0].subject.subjects.name}` : ''}`)
 }

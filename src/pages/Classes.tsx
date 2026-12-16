@@ -7,27 +7,7 @@ import { useClasses, useClassSubjects, useRoster } from '../lib/queries'
 import { classLabel } from '../components/ClassPicker'
 import { Alert, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 import EditName from '../components/EditName'
-import { exportClassesPdf, exportReportPdf } from '../lib/classPdf'
-import type { ClassRow } from '../lib/queries'
-
-// só é exibido para Master e Administrador
-function ExportPdf({ classes, label, report }: { classes: ClassRow[]; label: string; report?: boolean }) {
-  const me = useMe()
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  async function run() {
-    setBusy(true); setFailed(false)
-    const school = me.instName || 'Colégio Santo Antônio'
-    try { await (report ? exportReportPdf(classes[0], school) : exportClassesPdf(classes, school)) } catch { setFailed(true) }
-    setBusy(false)
-  }
-  return (
-    <>
-      {failed && <span role="alert" className="text-sm text-red-700">Não foi possível gerar o PDF.</span>}
-      <Button variant="ghost" busy={busy} disabled={!classes.length} onClick={run}>{label}</Button>
-    </>
-  )
-}
+import ExportPdf from '../components/ExportPdf'
 
 const shifts: Record<string, string> = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', integral: 'Integral' }
 
@@ -116,7 +96,8 @@ export function ClassDetail() {
     <>
       <Header title={c ? classLabel(c) : 'Turma'}>
         <Link to="/turmas" className="font-bold text-brand underline">Todas as turmas</Link>
-        {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar nome</Button><ExportPdf classes={[c]} label="Exportar PDF" /><ExportPdf classes={[c]} label="Boletim da turma (PDF)" report /></>}
+        {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar nome</Button><ExportPdf classes={[c]} label="Exportar PDF" /></>}
+        {c && <ExportPdf classes={[c]} label={staff ? 'Boletim da turma (PDF)' : 'Boletim das minhas disciplinas (PDF)'} report />}
       </Header>
       {renaming && c && (
         <EditName title="Editar nome da turma" current={c.name} onClose={() => setRenaming(false)}
