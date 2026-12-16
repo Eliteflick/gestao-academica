@@ -8,9 +8,11 @@ import { can, useMe } from '../contexts/Auth'
 import { useClasses } from '../lib/queries'
 import { classLabel } from '../components/ClassPicker'
 import { AccountActions, TempPassword } from '../components/Accounts'
+import DeleteStudents, { type Picked } from '../components/DeleteStudents'
 import { Alert, Badge, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 
 const PAGE = 15
+const like = (search: string) => `%${search.replace(/[%_\\]/g, '')}%`
 type Row = { id: string; registration_number: string; profile_id: string; profiles: { full_name: string; account_status: string }; enrollments: { class_id: string; enrollment_status: string }[] }
 const schema = z.object({
   fullName: z.string().trim().min(3, 'Informe o nome completo'),
@@ -28,19 +30,37 @@ export default function Students() {
   const [showHidden, setShowHidden] = useState(false)
   const [password, setPassword] = useState<{ user: string; value: string } | null>(null)
   const [error, setError] = useState('')
+  const [picked, setPicked] = useState<Picked>(new Map()) // vale entre páginas e buscas
+  const [deleting, setDeleting] = useState(false)
   const classes = useClasses()
   const q = useQuery({
     queryKey: ['students', search, page, showHidden], placeholderData: keepPreviousData,
     queryFn: async () => {
       let query = supabase.from('students')
         .select('id, registration_number, profile_id, profiles!inner(full_name, account_status), enrollments(class_id, enrollment_status)', { count: 'exact' })
-        .ilike('profiles.full_name', `%${search.replace(/[%_\\]/g, '')}%`)
+        .eq('status', 'active') // excluído com histórico guardado não volta à tela
+        .ilike('profiles.full_name', like(search))
         .order('profiles(full_name)').range(page * PAGE, page * PAGE + PAGE - 1)
       query = showHidden ? query.not('profiles.hidden_at', 'is', null) : query.is('profiles.hidden_at', null)
       const r = await query
       return { rows: ok(r) as unknown as Row[], count: r.count ?? 0 }
     },
   })
+
+  function pick(rows: Row[], on: boolean) {
+    setPicked((old) => {
+      const next = new Map(old)
+      rows.forEach((s) => (on ? next.set(s.profile_id, s.profiles.full_name) : next.delete(s.profile_id)))
+      return next
+    })
+  }
+  async function pickAll() {
+    let query = supabase.from('students').select('profile_id, profiles!inner(full_name)').eq('status', 'active').ilike('profiles.full_name', like(search)).limit(1000)
+    query = showHidden ? query.not('profiles.hidden_at', 'is', null) : query.is('profiles.hidden_at', null)
+    const r = await query
+    if (r.error) return setError('Não foi possível marcar todos.')
+    pick(r.data as unknown as Row[], true)
+  }
 
   async function enroll(studentId: string, classId: string) {
     const c = classes.data!.find((x) => x.id === classId)!
@@ -51,10 +71,22 @@ export default function Students() {
 
   return (
     <>
-      <Header title={showHidden ? 'Alunos ocultos' : 'Alunos'} hint={`${q.data?.count ?? 0} ${showHidden ? 'ocultos' : 'cadastrados'}`}><Button variant="ghost" onClick={() => { setShowHidden(!showHidden); setPage(0) }}>{showHidden ? 'Voltar à lista' : 'Ver ocultos'}</Button><Button onClick={() => setCreating(true)}>Novo aluno</Button></Header>
+      <Header title={showHidden ? 'Alunos ocultos' : 'Alunos'} hint={`${q.data?.count ?? 0} ${showHidden ? 'ocultos' : 'cadastrados'}`}><Button variant="ghost" onClick={() => { setShowHidden(!showHidden); setPage(0); setPicked(new Map()) }}>{showHidden ? 'Voltar à lista' : 'Ver ocultos'}</Button><Button onClick={() => setCreating(true)}>Novo aluno</Button></Header>
       <Card className="space-y-3">
         <input className="field max-w-sm" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
         {error && <Alert>{error}</Alert>}
+        {!!q.data?.rows.length && (
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input type="checkbox" checked={q.data.rows.every((s) => picked.has(s.profile_id))} onChange={(e) => pick(q.data.rows, e.target.checked)} />Marcar esta página
+            </label>
+            {q.data.count > q.data.rows.length && <button className="text-sm font-bold text-brand underline" onClick={pickAll}>Marcar todos os {q.data.count}</button>}
+            {!!picked.size && <>
+              <button className="text-sm font-bold text-brand underline" onClick={() => setPicked(new Map())}>Desmarcar</button>
+              <span className="ml-auto"><Button variant="danger" onClick={() => setDeleting(true)}>Excluir marcados ({picked.size})</Button></span>
+            </>}
+          </div>
+        )}
         <State q={q} empty={q.data?.rows.length === 0} />
         {!!q.data?.rows.length && (
           <Table head={['Nome', 'Matrícula', 'Turma', 'Conta', 'Ações']}>
@@ -63,7 +95,9 @@ export default function Students() {
               const c = classes.data?.find((x) => x.id === current?.class_id)
               return (
                 <tr key={s.id}>
-                  <td className="font-semibold">{s.profiles.full_name}</td><td>{s.registration_number}</td>
+                  <td className="font-semibold">
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={picked.has(s.profile_id)} onChange={(e) => pick([s], e.target.checked)} />{s.profiles.full_name}</label>
+                  </td><td>{s.registration_number}</td>
                   <td>{c ? classLabel(c) : (
                     <select aria-label="Matricular em turma" className="field !w-44 !py-1" value="" onChange={(e) => e.target.value && enroll(s.id, e.target.value)}>
                       <option value="">Matricular em…</option>{classes.data?.map((x) => <option key={x.id} value={x.id}>{classLabel(x)}</option>)}
@@ -82,6 +116,12 @@ export default function Students() {
           <Button variant="ghost" disabled={(page + 1) * PAGE >= (q.data?.count ?? 0)} onClick={() => setPage(page + 1)}>Próxima</Button>
         </div>
       </Card>
+      {deleting && <DeleteStudents picked={picked} onClose={(removed) => {
+        setDeleting(false)
+        if (!removed.length) return
+        setPicked((old) => new Map([...old].filter(([id]) => !removed.includes(id))))
+        setPage(0)
+      }} />}
       {creating && <NewStudent onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); setPassword(p); qc.invalidateQueries({ queryKey: ['students'] }) }} />}
       {password && <TempPassword {...password} onClose={() => setPassword(null)} />}
     </>

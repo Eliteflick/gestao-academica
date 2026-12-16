@@ -88,6 +88,15 @@ Deno.serve(async (req) => {
     return reply(200, { ok: true });
   }
 
+  if (b.action === "delete_student" && b.userId) {
+    const removed = await admin.rpc("remove_student", { ...base, p_user: b.userId });
+    if (removed.error) return reply(403, { error: "Sem permissão" });
+    // com histórico guardado o login é apagado de forma lógica, para o perfil continuar existindo
+    const gone = await admin.auth.admin.deleteUser(b.userId, removed.data === "arquivado");
+    if (gone.error) console.error("login de aluno excluído não foi apagado", gone.error.code);
+    return reply(200, { result: removed.data });
+  }
+
   if (["block", "unblock", "reset_password"].includes(b.action ?? "") && b.userId) {
     const action = b.action === "reset_password" ? "force_password_change" : b.action!;
     const first = await admin.rpc("account_update", { ...base, p_user: b.userId, p_action: action });
