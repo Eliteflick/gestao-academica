@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { ok, supabase } from '../lib/supabase'
 import { can, useMe } from '../contexts/Auth'
 import { useClasses, useClassPeriods, useClassSubjects, useRoster } from '../lib/queries'
@@ -12,8 +13,9 @@ type Target = { enrollment: string; name: string; type: 'semester' | 'final'; pe
 export default function Results() {
   const me = useMe()
   const qc = useQueryClient()
-  const [classId, setClassId] = useState('')
-  const [csId, setCsId] = useState('')
+  const [params] = useSearchParams()
+  const [classId, setClassId] = useState(params.get('turma') ?? '')
+  const [csId, setCsId] = useState(params.get('disciplina') ?? '')
   const [target, setTarget] = useState<Target | null>(null)
   const [value, setValue] = useState('')
   const [why, setWhy] = useState('')

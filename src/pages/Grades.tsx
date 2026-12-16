@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import { ok, supabase } from '../lib/supabase'
 import { isStaff, useMe } from '../contexts/Auth'
@@ -14,9 +15,10 @@ type Entry = { text: string; excused: boolean }
 
 export default function Grades() {
   const me = useMe()
-  const [classId, setClassId] = useState('')
-  const [csId, setCsId] = useState('')
-  const [asId, setAsId] = useState('')
+  const [params] = useSearchParams() // atalho vindo do painel
+  const [classId, setClassId] = useState(params.get('turma') ?? '')
+  const [csId, setCsId] = useState(params.get('disciplina') ?? '')
+  const [asId, setAsId] = useState(params.get('avaliacao') ?? '')
   const classes = useClasses()
   const subjects = useClassSubjects(classId)
   const assessments = useQuery({

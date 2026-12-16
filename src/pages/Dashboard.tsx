@@ -6,6 +6,7 @@ import { isStaff, useMe } from '../contexts/Auth'
 import { useClasses } from '../lib/queries'
 import { roleLabel } from '../domain/grades'
 import { Card, Header, State } from '../components/ui'
+import TeacherPanel from './TeacherPanel'
 
 const count = async (table: string) => {
   const { count, error } = await supabase.from(table).select('*', { count: 'exact', head: true })
@@ -14,6 +15,10 @@ const count = async (table: string) => {
 }
 
 export default function Dashboard() {
+  return useMe().role === 'teacher' ? <TeacherPanel /> : <StaffDashboard />
+}
+
+function StaffDashboard() {
   const me = useMe()
   const staff = isStaff(me)
   const classes = useClasses()
