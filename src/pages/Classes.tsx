@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ok, supabase } from '../lib/supabase'
-import { isStaff, useMe } from '../contexts/Auth'
+import { can, isStaff, useMe } from '../contexts/Auth'
 import { useClasses, useClassSubjects, useRoster, type ClassRow } from '../lib/queries'
 import { classLabel } from '../components/ClassPicker'
 import { Alert, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 import ExportPdf from '../components/ExportPdf'
+import BlockStudent, { useStudentAccounts } from '../components/BlockStudent'
 import ImportStudents from '../components/ImportStudents'
 
 const shifts: Record<string, string> = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', integral: 'Integral' }
@@ -107,6 +108,8 @@ export function ClassDetail() {
   const roster = useRoster(id)
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
+  const canBlock = me.role === 'teacher' && can(me, 'block_users')
+  const accounts = useStudentAccounts(canBlock ? id : '')
   const [importing, setImporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [removing, setRemoving] = useState(false)
@@ -195,7 +198,8 @@ export function ClassDetail() {
             {staff && c && roster.data && <Button onClick={() => setImporting(true)}>Enviar lista de alunos (.txt)</Button>}
           </div>
           <State q={roster} empty={roster.data?.length === 0} />
-          <Table head={['Nome', 'Matrícula']}>{roster.data?.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.registration}</td></tr>)}</Table>
+          <Table head={canBlock ? ['Nome', 'Matrícula', 'Conta'] : ['Nome', 'Matrícula']}>{roster.data?.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.registration}</td>
+            {canBlock && <td><BlockStudent name={r.name} account={accounts.data?.get(r.student_id)} onDone={() => accounts.refetch()} /></td>}</tr>)}</Table>
         </Card>
       </div>
     </>

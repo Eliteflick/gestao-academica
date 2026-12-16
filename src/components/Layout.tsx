@@ -33,7 +33,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <Avatar />
         <p className="font-display text-lg leading-tight">{me!.instName || 'Colégio Santo Antônio'}</p>
       </div>
-      {items.filter((i) => i[3].includes(me!.role)).map(([to, label, Icon]) => (
+      {items.filter((i) => i[3].includes(me!.role) || (i[0] === '/encerramento' && me!.role === 'teacher' && me!.perms.includes('close_periods'))).map(([to, label, Icon]) => (
         <NavLink key={label} to={to} end={to === '/'} onClick={() => setOpen(false)}
           className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 font-semibold ${isActive ? 'bg-white text-ink' : 'text-white/80 hover:bg-ink-2'}`}>
           <Icon className="size-4" />{label}

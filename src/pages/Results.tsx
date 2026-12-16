@@ -35,7 +35,7 @@ export default function Results() {
   const rule = periods.data?.rule
   const min = Number(rule?.minimum_average ?? 6)
   const semesters = periods.data?.periods.filter((p) => p.kind === 'semester') ?? []
-  const writer = me.role === 'teacher' || can(me, 'edit_grades')
+  const writer = can(me, 'edit_grades')
   // professor precisa justificar apenas ao corrigir uma recuperação já lançada
   const needsWhy = !!target && (me.role !== 'teacher' || target.current !== null)
 

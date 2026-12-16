@@ -11,7 +11,7 @@ type Ctx = { stage: Stage; me: Me | null; refresh: () => Promise<void>; signOut:
 const AuthContext = createContext<Ctx>(null!)
 export const useAuth = () => useContext(AuthContext)
 export const useMe = () => useAuth().me!
-export const can = (me: Me, perm: string) => me.role === 'master' || (me.role === 'admin' && me.perms.includes(perm))
+export const can = (me: Me, perm: string) => me.role === 'master' || me.perms.includes(perm) // o banco confere de novo, e no professor só vale nas turmas dele
 export const isStaff = (me: Me) => me.role === 'master' || me.role === 'admin'
 
 export function AuthProvider({ children }: { children: ReactNode }) {

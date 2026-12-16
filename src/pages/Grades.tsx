@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import { ok, supabase } from '../lib/supabase'
-import { isStaff, useMe } from '../contexts/Auth'
+import { can, isStaff, useMe } from '../contexts/Auth'
 import { useClasses, useClassSubjects, useClosures, useRoster, type RosterLine } from '../lib/queries'
 import { fmt, parseGrade } from '../domain/grades'
 import { unpublished } from '../domain/pending'
@@ -72,6 +72,8 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const closed = !!closures.data?.some((c) => c.period_id === assessment.period_id || c.period_id === assessment.academic_periods.parent_id)
+  const readOnly = !can(useMe(), 'edit_grades')
+  const locked = closed || readOnly
   const max = Number(assessment.maximum_grade)
   const min = Number(rule.data?.minimum_average ?? 6)
   const current = (id: string) => grades.data?.find((g) => g.enrollment_id === id)
@@ -137,6 +139,7 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
   }
   return (
     <Card className="space-y-4">
+      {readOnly && <Alert kind="info">Somente consulta: a permissão “Corrigir notas” está desmarcada para você. Fale com a administração.</Alert>}
       {closed && <Alert kind="info">Período encerrado. Para alterar, o Master precisa reabrir em “Encerramento”.</Alert>}
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
       <Table head={['Aluno', 'Matrícula', `Nota (0 a ${fmt(max)})`, 'Situação', ...(staff ? ['Dispensar'] : [])]}>
@@ -148,7 +151,7 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
               <td className="font-semibold">{r.name}</td>
               <td className="text-[#5d6477]">{r.registration}</td>
               <td className="w-48">
-                <input aria-label={`Nota de ${r.name}`} inputMode="decimal" data-row={i} disabled={closed || e.excused} value={e.text}
+                <input aria-label={`Nota de ${r.name}`} inputMode="decimal" data-row={i} disabled={locked || e.excused} value={e.text}
                   className={`field !w-28 text-right ${p.error ? '!border-red-500' : ''}`}
                   onChange={(ev) => set(r, { text: ev.target.value })}
                   onKeyDown={(ev) => { if (ev.key === 'Enter') document.querySelector<HTMLInputElement>(`input[data-row="${i + 1}"]`)?.focus() }} />
@@ -159,7 +162,7 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
                 {low && <span className="ml-2 text-xs font-bold">abaixo da média</span>}
                 {changes.some((c) => c.r.id === r.id) && <span className="ml-2 text-xs font-bold text-brand">não salva</span>}
               </td>
-              {staff && <td><input type="checkbox" aria-label={`Dispensar ${r.name}`} disabled={closed} checked={e.excused} onChange={(ev) => set(r, { excused: ev.target.checked, text: '' })} /></td>}
+              {staff && <td><input type="checkbox" aria-label={`Dispensar ${r.name}`} disabled={locked} checked={e.excused} onChange={(ev) => set(r, { excused: ev.target.checked, text: '' })} /></td>}
             </tr>
           )
         })}
@@ -167,8 +170,8 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
       <div className="flex flex-wrap items-center justify-end gap-3">
         <span className="mr-auto text-sm text-[#5d6477]">{changes.length ? `${changes.length} alteração(ões) não salva(s)` : toLaunch.length ? `${toLaunch.length} nota(s) salva(s), ainda não lançada(s)` : 'Nada a lançar'}</span>
         <Button variant="ghost" disabled={!Object.keys(draft).length} onClick={() => setDraft({})}>Descartar</Button>
-        <Button variant="ghost" disabled={!changes.length || hasErrors || closed} onClick={() => { setMessage(null); setReview(crypto.randomUUID()) }}>Salvar rascunho</Button>
-        <Button disabled={!toLaunch.length || hasErrors || closed} onClick={() => { setMessage(null); setLaunching(crypto.randomUUID()) }}>Lançar notas</Button>
+        <Button variant="ghost" disabled={!changes.length || hasErrors || locked} onClick={() => { setMessage(null); setReview(crypto.randomUUID()) }}>Salvar rascunho</Button>
+        <Button disabled={!toLaunch.length || hasErrors || locked} onClick={() => { setMessage(null); setLaunching(crypto.randomUUID()) }}>Lançar notas</Button>
       </div>
       {launching && (
         <Modal title="Lançar notas?" onClose={() => !busy && setLaunching(null)}>

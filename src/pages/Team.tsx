@@ -61,10 +61,13 @@ export default function Team() {
               return (
                 <tr key={m.user_id}>
                   <td className="font-semibold">{m.profiles.full_name}</td><td>{roleLabel[m.role]}</td>
-                  <td>{m.role === 'admin' ? Object.entries(perms).map(([key, label]) => (
-                    <label key={key} className="mr-3 inline-flex items-center gap-1 text-sm">
-                      <input type="checkbox" disabled={me.role !== 'master'} checked={q.data.perms.some((p) => p.user_id === m.user_id && p.permission === key)} onChange={(e) => toggle(m.user_id, key, e.target.checked)} />{label}
-                    </label>)) : <span className="text-sm text-[#5d6477]">{m.role === 'master' ? 'Todas' : 'Próprias turmas'}</span>}</td>
+                  <td>{m.role === 'master' ? <span className="text-sm text-[#5d6477]">Todas</span> : <>
+                    {Object.entries(perms).map(([key, label]) => (
+                      <label key={key} className="mr-3 inline-flex items-center gap-1 text-sm">
+                        <input type="checkbox" aria-label={`${label}: ${m.profiles.full_name}`} disabled={me.role !== 'master' && m.role !== 'teacher'} checked={q.data.perms.some((p) => p.user_id === m.user_id && p.permission === key)} onChange={(e) => toggle(m.user_id, key, e.target.checked)} />{label}
+                      </label>))}
+                    {m.role === 'teacher' && <span className="block text-xs text-[#5d6477]">Valem só nas turmas em que leciona</span>}
+                  </>}</td>
                   <td>{m.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
                   <td>{manageable && <AccountActions userId={m.user_id} blocked={m.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
                     onPassword={(value) => setPassword({ user: m.profiles.full_name, value })} onDone={() => q.refetch()} />}

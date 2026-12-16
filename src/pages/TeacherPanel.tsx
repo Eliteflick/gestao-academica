@@ -89,7 +89,7 @@ export default function TeacherPanel() {
                         <span className="font-semibold">{a.name}</span>
                         <span className="ml-auto">{!p.closed && (a.waiting ? <Badge tone="blue">{a.waiting} a lançar</Badge> : a.pending ? <Badge tone="yellow">{a.pending} pendente(s)</Badge> : <Badge tone="green">Lançada</Badge>)}</span>
                         <Link className="flex items-center gap-1 text-sm font-bold text-brand underline" to={`/notas?turma=${s.class_id}&disciplina=${s.id}&avaliacao=${a.id}`}>
-                          <PencilLine className="size-4" />{p.closed ? 'Ver' : 'Editar notas'}
+                          <PencilLine className="size-4" />{p.closed || !me.perms.includes('edit_grades') ? 'Ver' : 'Editar notas'}
                         </Link>
                       </li>
                     ))}

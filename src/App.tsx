@@ -43,7 +43,7 @@ export default function App() {
         <Route path="/disciplinas" element={only(staff, <Subjects />)} />
         <Route path="/notas" element={only(all, <Grades />)} />
         <Route path="/resultados" element={only(all, <Results />)} />
-        <Route path="/encerramento" element={only(staff, <Closing />)} />
+        <Route path="/encerramento" element={only(me.perms.includes('close_periods') ? all : staff, <Closing />)} />
         <Route path="/regras" element={only(all, <Rules />)} />
         <Route path="/auditoria" element={only(all, <Audit />)} />
         <Route path="/avisos" element={only(staff, <Announcements />)} />
