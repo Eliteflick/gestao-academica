@@ -8,7 +8,7 @@ import { Alert, Button, Card, Field, Header, State, Table } from '../components/
 
 const PAGE = 25
 type Log = { id: number; occurred_at: string; actor_id: string | null; actor_role: string | null; action: string; table_name: string; old_data: Record<string, unknown> | null; new_data: Record<string, unknown> | null; justification: string | null }
-export const tables: Record<string, string> = { grades: 'Notas', recovery_grades: 'Recuperação', academic_closures: 'Encerramentos', period_results: 'Médias de período', academic_results: 'Resultados finais', students: 'Alunos', enrollments: 'Matrículas', classes: 'Turmas', assessments: 'Avaliações', profiles: 'Contas', memberships: 'Perfis', admin_permissions: 'Permissões', academic_rules: 'Regras', auth: 'Acessos' }
+export const tables: Record<string, string> = { grades: 'Notas', recovery_grades: 'Recuperação', academic_closures: 'Encerramentos', period_results: 'Médias de período', academic_results: 'Resultados finais', students: 'Alunos', enrollments: 'Matrículas', classes: 'Turmas', assessments: 'Avaliações', profiles: 'Contas', memberships: 'Perfis', admin_permissions: 'Permissões', academic_rules: 'Regras', auth: 'Acessos', announcements: 'Avisos' }
 const actions: Record<string, string> = { INSERT: 'Criou', UPDATE: 'Alterou', DELETE: 'Removeu', LOGIN: 'Entrou', LOGIN_FALHOU: 'Falha de acesso' }
 
 function summary(l: Log) {

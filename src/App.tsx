@@ -17,6 +17,7 @@ import Closing from './pages/Closing'
 import Rules from './pages/Rules'
 import Audit from './pages/Audit'
 import Monitor from './pages/Monitor'
+import Announcements from './pages/Announcements'
 import Boletim from './pages/Boletim'
 
 export default function App() {
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="/encerramento" element={only(staff, <Closing />)} />
         <Route path="/regras" element={only(all, <Rules />)} />
         <Route path="/auditoria" element={only(all, <Audit />)} />
+        <Route path="/avisos" element={only(staff, <Announcements />)} />
         <Route path="/monitor" element={only(['master'], <Monitor />)} />
         <Route path="/conta" element={<Account />} />
         <Route path="*" element={<Navigate to="/" replace />} />

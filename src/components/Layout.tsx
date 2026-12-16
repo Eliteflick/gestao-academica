@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Activity, BarChart3, BookOpen, CalendarCheck, ClipboardList, GraduationCap, History, Home, KeyRound, LogOut, Menu, PencilLine, Presentation, Scale, Users, UsersRound } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, CalendarCheck, ClipboardList, GraduationCap, History, Home, KeyRound, LogOut, Megaphone, Menu, PencilLine, Presentation, Scale, Users, UsersRound } from 'lucide-react'
 import Avatar from './Avatar'
+import AnnouncementPopup from './AnnouncementPopup'
 import { useAuth, type Role } from '../contexts/Auth'
 import { roleLabel } from '../domain/grades'
 
 const items: [string, string, typeof Home, Role[]][] = [
   ['/', 'Início', Home, ['master', 'admin', 'teacher']],
   ['/', 'Meu boletim', ClipboardList, ['student']],
+  ['/avisos', 'Avisos', Megaphone, ['master', 'admin']],
   ['/notas', 'Lançar notas', PencilLine, ['master', 'admin', 'teacher']],
   ['/resultados', 'Médias e recuperação', BarChart3, ['master', 'admin', 'teacher']],
   ['/encerramento', 'Encerramento', CalendarCheck, ['master', 'admin']],
@@ -54,6 +56,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <p className="mb-4 rounded-lg bg-sun/25 px-3 py-1.5 text-sm">Protótipo com dados fictícios. Não cadastre informações reais de alunos.</p>
         {children}
       </main>
+      {(me!.role === 'student' || me!.role === 'teacher') && <AnnouncementPopup />}
     </div>
   )
 }
