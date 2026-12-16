@@ -10,6 +10,7 @@ type Props = {
   info: [string, string][] // o que a tela já sabe: matrícula, turma, disciplinas
   onPassword: (p: string) => void; onDone: () => void
 }
+export const actionsButton = 'inline-flex items-center gap-1 rounded-lg border border-[#cfccc3] bg-white px-3 py-1.5 text-sm font-bold hover:bg-[#efede7]'
 type View = 'menu' | 'view' | 'edit' | 'password' | 'block' | 'hide'
 
 const empty = { full_name: '', email: '', phone: '', address: '', guardian_name: '', birth_date: '', professional_information: '', note: '' }
@@ -37,7 +38,7 @@ export default function UserActions(props: Props) {
   const [view, setView] = useState<View | null>(null)
   return (
     <>
-      <button className="inline-flex items-center gap-1 rounded-lg border border-[#cfccc3] bg-white px-3 py-1.5 text-sm font-bold hover:bg-[#efede7]" onClick={() => setView('menu')}>
+      <button className={actionsButton} onClick={() => setView('menu')}>
         Ações<ChevronDown className="size-4" />
       </button>
       {view && <div className="whitespace-normal font-normal"><Window {...props} view={view} go={setView} /></div>}
@@ -95,7 +96,7 @@ function Window({ userId, name, role, blocked, canBlock, hidden, info, onPasswor
       <div className="space-y-3">
         <p><b>{name}</b></p>
         <p className="text-sm text-[#5d6477]">{view === 'hide'
-          ? (hidden ? 'O nome volta para a lista.' : 'O nome sai desta lista e pode ser reexibido em “Ver ocultos”. Acesso e notas não mudam.')
+          ? (hidden ? 'O nome volta para a lista.' : `O nome sai da lista de ${role === 'student' ? 'Alunos' : 'Professores'} e pode ser reexibido em “Ver ocultos”. Acesso, turma e notas não mudam.`)
           : 'A ação fica registrada na auditoria.'}</p>
         {error && <Alert>{error}</Alert>}
         <div className="grid grid-cols-2 gap-2">

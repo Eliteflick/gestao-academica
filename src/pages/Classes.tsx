@@ -5,9 +5,11 @@ import { ok, supabase } from '../lib/supabase'
 import { can, isStaff, useMe } from '../contexts/Auth'
 import { useClasses, useClassSubjects, useRoster, type ClassRow } from '../lib/queries'
 import { classLabel } from '../components/ClassPicker'
-import { Alert, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
+import { Alert, Badge, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 import ExportPdf from '../components/ExportPdf'
 import BlockStudent, { useStudentAccounts } from '../components/BlockStudent'
+import UserActions from '../components/UserActions'
+import { TempPassword } from '../components/Accounts'
 import ImportStudents from '../components/ImportStudents'
 
 const shifts: Record<string, string> = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', integral: 'Integral' }
@@ -109,7 +111,8 @@ export function ClassDetail() {
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
   const canBlock = me.role === 'teacher' && can(me, 'block_users')
-  const accounts = useStudentAccounts(canBlock ? id : '')
+  const accounts = useStudentAccounts(staff || canBlock ? id : '')
+  const [password, setPassword] = useState<{ user: string; value: string } | null>(null)
   const [importing, setImporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [removing, setRemoving] = useState(false)
@@ -118,7 +121,7 @@ export function ClassDetail() {
     queryKey: ['class-extra', id], enabled: staff,
     queryFn: async () => ({
       catalog: ok(await supabase.from('subjects').select('id, name, education_stage').order('name')),
-      teachers: ok(await supabase.from('teachers').select('id, profiles(full_name)').eq('status', 'active')) as unknown as { id: string; profiles: { full_name: string } }[],
+      teachers: ok(await supabase.from('teachers').select('id, profile_id, profiles(full_name, account_status, hidden_at)').eq('status', 'active')) as unknown as { id: string; profile_id: string; profiles: { full_name: string; account_status: string; hidden_at: string | null } }[],
       links: ok(await supabase.from('teacher_assignments').select('id, teacher_id, class_subject_id').eq('status', 'active')),
     }),
   })
@@ -147,6 +150,23 @@ export function ClassDetail() {
     }
     extra.refetch()
   }
+  const teacherActions = (csId: string) => {
+    const teacherId = extra.data?.links.find((l) => l.class_subject_id === csId)?.teacher_id
+    const t = extra.data?.teachers.find((x) => x.id === teacherId)
+    if (!t) return null
+    const teaching = subjects.data?.filter((cs) => extra.data!.links.some((l) => l.class_subject_id === cs.id && l.teacher_id === t.id)).map((cs) => cs.subjects.name).join(', ') ?? ''
+    return <UserActions userId={t.profile_id} name={t.profiles.full_name} role="teacher" hidden={!!t.profiles.hidden_at} blocked={t.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
+      info={[['Disciplinas nesta turma', teaching], ['Conta', t.profiles.account_status === 'active' ? 'Ativa' : 'Bloqueada']]}
+      onPassword={(value) => setPassword({ user: t.profiles.full_name, value })} onDone={() => extra.refetch()} />
+  }
+  const studentActions = (r: { student_id: string; name: string; registration: string }) => {
+    const account = accounts.data?.get(r.student_id)
+    if (!staff) return <BlockStudent name={r.name} registration={r.registration} account={account} onDone={() => accounts.refetch()} />
+    if (!account) return null
+    return <UserActions userId={account.id} name={r.name} role="student" hidden={account.hidden} blocked={account.status !== 'active'} canBlock={can(me, 'block_users')}
+      info={[['Matrícula', r.registration], ['Turma', c ? classLabel(c) : ''], ['Conta', account.status === 'active' ? 'Ativa' : 'Bloqueada']]}
+      onPassword={(value) => setPassword({ user: r.registration, value })} onDone={() => accounts.refetch()} />
+  }
   const available = extra.data?.catalog.filter((s) => s.education_stage === c?.education_stage && !subjects.data?.some((cs) => cs.subjects.name === s.name))
 
   return (
@@ -168,6 +188,7 @@ export function ClassDetail() {
           </div>
         </Modal>
       )}
+      {password && <TempPassword {...password} onClose={() => setPassword(null)} />}
       {importing && c && <ImportStudents classId={c.id} className={classLabel(c)} enrolled={(roster.data ?? []).map((r) => r.name)} onClose={() => setImporting(false)} />}
       {renaming && c && <EditClass turma={c} onClose={() => setRenaming(false)} />}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
@@ -179,9 +200,9 @@ export function ClassDetail() {
             {subjects.data?.map((s) => (
               <tr key={s.id}><td className="font-semibold">{s.subjects.name}</td><td>
                 {staff ? (
-                  <select aria-label={`Professor de ${s.subjects.name}`} className="field !py-1" value={extra.data?.links.find((l) => l.class_subject_id === s.id)?.teacher_id ?? ''} onChange={(e) => assign(s.id, e.target.value)}>
+                  <div className="flex items-center gap-2"><select aria-label={`Professor de ${s.subjects.name}`} className="field !py-1" value={extra.data?.links.find((l) => l.class_subject_id === s.id)?.teacher_id ?? ''} onChange={(e) => assign(s.id, e.target.value)}>
                     <option value="">Sem professor</option>{extra.data?.teachers.map((t) => <option key={t.id} value={t.id}>{t.profiles.full_name}</option>)}
-                  </select>
+                  </select>{teacherActions(s.id)}</div>
                 ) : s.subjects.code}
               </td></tr>
             ))}
@@ -198,8 +219,9 @@ export function ClassDetail() {
             {staff && c && roster.data && <Button onClick={() => setImporting(true)}>Enviar lista de alunos (.txt)</Button>}
           </div>
           <State q={roster} empty={roster.data?.length === 0} />
-          <Table head={canBlock ? ['Nome', 'Matrícula', 'Conta'] : ['Nome', 'Matrícula']}>{roster.data?.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.registration}</td>
-            {canBlock && <td><BlockStudent name={r.name} account={accounts.data?.get(r.student_id)} onDone={() => accounts.refetch()} /></td>}</tr>)}</Table>
+          <Table head={staff || canBlock ? ['Nome', 'Matrícula', 'Ações'] : ['Nome', 'Matrícula']}>{roster.data?.map((r) => <tr key={r.id}>
+            <td>{r.name}{accounts.data?.get(r.student_id)?.status === 'blocked' && <span className="ml-2"><Badge tone="red">Bloqueada</Badge></span>}</td><td>{r.registration}</td>
+            {(staff || canBlock) && <td>{studentActions(r)}</td>}</tr>)}</Table>
         </Card>
       </div>
     </>
