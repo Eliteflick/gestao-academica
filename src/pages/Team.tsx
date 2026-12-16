@@ -18,7 +18,7 @@ export default function Team() {
   const q = useQuery({
     queryKey: ['team'],
     queryFn: async () => ({
-      members: (ok(await supabase.from('memberships').select('user_id, role, profiles(full_name, account_status)').eq('institution_id', me.inst).in('role', ['master', 'admin', 'teacher'])) as unknown as Member[])
+      members: (ok(await supabase.from('memberships').select('user_id, role, profiles!inner(full_name, account_status)').is('profiles.hidden_at', null).eq('institution_id', me.inst).in('role', ['master', 'admin', 'teacher'])) as unknown as Member[])
         .sort(byName((m) => m.profiles.full_name)),
       perms: ok(await supabase.from('admin_permissions').select('user_id, permission').eq('institution_id', me.inst)),
     }),

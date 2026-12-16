@@ -8,13 +8,13 @@ import { AccountActions, TempPassword } from '../components/Accounts'
 import { Alert, Badge, Button, Card, Header, State, Table } from '../components/ui'
 import { NewMember } from './Team'
 
-type Teacher = { id: string; profile_id: string; status: string; profiles: { full_name: string; account_status: string } }
+type Teacher = { id: string; profile_id: string; status: string; profiles: { full_name: string; account_status: string; hidden_at: string | null } }
 type Subject = { id: string; subjects: { name: string }; classes: { name: string; status: string } }
 type Link = { id: string; teacher_id: string; class_subject_id: string }
 
 async function load() {
   const [teachers, subjects, links] = await Promise.all([
-    supabase.from('teachers').select('id, profile_id, status, profiles(full_name, account_status)'),
+    supabase.from('teachers').select('id, profile_id, status, profiles!inner(full_name, account_status, hidden_at)'),
     supabase.from('class_subjects').select('id, subjects(name), classes!class_subjects_class_id_institution_id_fkey(name, status)'),
     supabase.from('teacher_assignments').select('id, teacher_id, class_subject_id').eq('status', 'active'),
   ])
@@ -29,6 +29,7 @@ async function load() {
 export default function Teachers() {
   const me = useMe()
   const qc = useQueryClient()
+  const [showHidden, setShowHidden] = useState(false)
   const q = useQuery({ queryKey: ['teachers-page'], queryFn: load })
   const [creating, setCreating] = useState(false)
   const [password, setPassword] = useState<{ user: string; value: string } | null>(null)
@@ -58,15 +59,17 @@ export default function Teachers() {
     return q.data?.teachers.find((t) => t.id === link?.teacher_id)?.profiles.full_name
   }
 
+  const listed = q.data?.teachers.filter((t) => !!t.profiles.hidden_at === showHidden) ?? []
+
   return (
     <>
-      <Header title="Professores" hint="Contas, turmas e disciplinas"><Button onClick={() => setCreating(true)}>Novo professor</Button></Header>
+      <Header title={showHidden ? 'Professores ocultos' : 'Professores'} hint="Contas, turmas e disciplinas"><Button variant="ghost" onClick={() => setShowHidden(!showHidden)}>{showHidden ? 'Voltar à lista' : 'Ver ocultos'}</Button><Button onClick={() => setCreating(true)}>Novo professor</Button></Header>
       <Card className="space-y-3">
         {error && <Alert>{error}</Alert>}
-        <State q={q} empty={q.data?.teachers.length === 0} />
-        {!!q.data?.teachers.length && (
+        <State q={q} empty={!!q.data && !listed.length} />
+        {q.data && !!listed.length && (
           <Table head={['Nome', 'Turmas e disciplinas', 'Conta', 'Ações']}>
-            {q.data.teachers.map((t) => {
+            {listed.map((t) => {
               const mine = q.data.links.filter((l) => l.teacher_id === t.id)
               return (
                 <tr key={t.id}>
@@ -91,7 +94,7 @@ export default function Teachers() {
                     </div>
                   </td>
                   <td>{t.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
-                  <td><AccountActions userId={t.profile_id} blocked={t.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
+                  <td><AccountActions userId={t.profile_id} extrasFor={t.profiles.full_name} hidden={showHidden} blocked={t.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
                     onPassword={(value) => setPassword({ user: t.profiles.full_name, value })} onDone={() => q.refetch()} /></td>
                 </tr>
               )

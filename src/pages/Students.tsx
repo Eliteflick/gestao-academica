@@ -25,16 +25,19 @@ export default function Students() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [creating, setCreating] = useState(false)
+  const [showHidden, setShowHidden] = useState(false)
   const [password, setPassword] = useState<{ user: string; value: string } | null>(null)
   const [error, setError] = useState('')
   const classes = useClasses()
   const q = useQuery({
-    queryKey: ['students', search, page], placeholderData: keepPreviousData,
+    queryKey: ['students', search, page, showHidden], placeholderData: keepPreviousData,
     queryFn: async () => {
-      const r = await supabase.from('students')
+      let query = supabase.from('students')
         .select('id, registration_number, profile_id, profiles!inner(full_name, account_status), enrollments(class_id, enrollment_status)', { count: 'exact' })
         .ilike('profiles.full_name', `%${search.replace(/[%_\\]/g, '')}%`)
         .order('profiles(full_name)').range(page * PAGE, page * PAGE + PAGE - 1)
+      query = showHidden ? query.not('profiles.hidden_at', 'is', null) : query.is('profiles.hidden_at', null)
+      const r = await query
       return { rows: ok(r) as unknown as Row[], count: r.count ?? 0 }
     },
   })
@@ -48,7 +51,7 @@ export default function Students() {
 
   return (
     <>
-      <Header title="Alunos" hint={`${q.data?.count ?? 0} cadastrados`}><Button onClick={() => setCreating(true)}>Novo aluno</Button></Header>
+      <Header title={showHidden ? 'Alunos ocultos' : 'Alunos'} hint={`${q.data?.count ?? 0} ${showHidden ? 'ocultos' : 'cadastrados'}`}><Button variant="ghost" onClick={() => { setShowHidden(!showHidden); setPage(0) }}>{showHidden ? 'Voltar à lista' : 'Ver ocultos'}</Button><Button onClick={() => setCreating(true)}>Novo aluno</Button></Header>
       <Card className="space-y-3">
         <input className="field max-w-sm" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
         {error && <Alert>{error}</Alert>}
@@ -66,7 +69,7 @@ export default function Students() {
                       <option value="">Matricular em…</option>{classes.data?.map((x) => <option key={x.id} value={x.id}>{classLabel(x)}</option>)}
                     </select>)}</td>
                   <td>{s.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
-                  <td><AccountActions userId={s.profile_id} blocked={s.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
+                  <td><AccountActions userId={s.profile_id} extrasFor={s.profiles.full_name} hidden={showHidden} blocked={s.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
                     onPassword={(value) => setPassword({ user: s.registration_number, value })} onDone={() => q.refetch()} /></td>
                 </tr>
               )

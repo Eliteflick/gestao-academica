@@ -8,10 +8,10 @@ import { roleLabel } from '../domain/grades'
 import { Card, Header, State } from '../components/ui'
 import TeacherPanel from './TeacherPanel'
 
-const count = async (table: string) => {
-  const { count, error } = await supabase.from(table).select('*', { count: 'exact', head: true })
-  if (error) throw new Error(error.message)
-  return count ?? 0
+async function countActive(table: 'students' | 'teachers' | 'subjects') {
+  const r = await supabase.from(table).select('id', { count: 'exact', head: true }).eq('status', 'active')
+  if (r.error) throw r.error
+  return r.count ?? 0
 }
 
 export default function Dashboard() {
@@ -25,7 +25,7 @@ function StaffDashboard() {
   const q = useQuery({
     queryKey: ['dashboard'], enabled: staff,
     queryFn: async () => {
-      const [students, teachers, subjects] = await Promise.all([count('students'), count('teachers'), supabase.from('subjects').select('id', { count: 'exact', head: true }).eq('status', 'active').then((r) => { if (r.error) throw r.error; return r.count ?? 0 })])
+      const [students, teachers, subjects] = await Promise.all([countActive('students'), countActive('teachers'), countActive('subjects')])
       const closed = ok(await supabase.from('academic_closures').select('class_id').eq('status', 'closed'))
       return { students, teachers, subjects, closed }
     },
