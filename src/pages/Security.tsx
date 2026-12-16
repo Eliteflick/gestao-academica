@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { supabase } from '../lib/supabase'
+import { RECOVERY } from '../lib/recovery'
 import { useAuth } from '../contexts/Auth'
 import { Alert, Button, Card, Field, Header } from '../components/ui'
 
@@ -93,7 +94,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 
 export function Gate() {
   const { stage, refresh } = useAuth()
-  if (stage === 'password') return <Shell title="Crie sua senha"><p className="mb-4">Este é o primeiro acesso. Troque a senha temporária por uma só sua.</p><PasswordForm onDone={refresh} /></Shell>
+  if (stage === 'password') return <Shell title="Crie sua senha"><p className="mb-4">{sessionStorage.getItem(RECOVERY) ? 'Escolha uma senha nova para a sua conta.' : 'Este é o primeiro acesso. Troque a senha temporária por uma só sua.'}</p><PasswordForm onDone={() => { sessionStorage.removeItem(RECOVERY); refresh() }} /></Shell>
   if (stage === 'mfa-enroll') return <Shell title="Proteja sua conta"><Mfa key="enroll" enroll /></Shell>
   if (stage === 'mfa-verify') return <Shell title="Segundo fator"><Mfa key="verify" enroll={false} /></Shell>
   return <Shell title="Acesso indisponível"><Alert>Sua conta está bloqueada ou sem perfil. Procure a secretaria.</Alert></Shell>

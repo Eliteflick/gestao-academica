@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
+import { RECOVERY } from '../lib/recovery'
 
 export type Role = 'master' | 'admin' | 'teacher' | 'student'
 export type Me = { id: string; name: string; role: Role; inst: string; instName: string; perms: string[] }
@@ -31,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
     const secondFactorPending = admin && aal?.currentLevel !== 'aal2'
     if (secondFactorPending && aal?.nextLevel === 'aal2') return setState({ stage: 'mfa-verify', me })
-    if (p.data.must_change_password) return setState({ stage: 'password', me })
+    if (p.data.must_change_password || sessionStorage.getItem(RECOVERY)) return setState({ stage: 'password', me })
     if (secondFactorPending) return setState({ stage: 'mfa-enroll', me })
     const [i, perms] = await Promise.all([
       supabase.from('institutions').select('name').eq('id', me.inst).maybeSingle(),

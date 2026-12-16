@@ -3,6 +3,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import Avatar from '../components/Avatar'
+import ForgotPassword from '../components/ForgotPassword'
+import { LINK_ERROR } from '../lib/recovery'
 import { callFunction, supabase } from '../lib/supabase'
 import { Alert, Button, Field } from '../components/ui'
 
@@ -10,9 +12,11 @@ const schema = z.object({ user: z.string().trim().min(1, 'Preencha este campo'),
 type Form = z.infer<typeof schema>
 
 export default function Login() {
-  const [student, setStudent] = useState(true)
+  const [student, setStudent] = useState(() => !sessionStorage.getItem(LINK_ERROR))
   const [error, setError] = useState('')
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<Form>({ resolver: zodResolver(schema) })
+  const [forgot, setForgot] = useState<string | null>(null)
+  const [linkFailed] = useState(() => !!sessionStorage.getItem(LINK_ERROR))
+  const { register, handleSubmit, reset, getValues, formState: { errors, isSubmitting } } = useForm<Form>({ resolver: zodResolver(schema) })
 
   const submit = handleSubmit(async ({ user, password }) => {
     setError('')
@@ -38,6 +42,7 @@ export default function Login() {
             <h1 className="font-display mt-4 text-2xl font-semibold text-brand">Colégio Santo Antônio</h1>
             <p className="mt-1 text-[#5d6477]">Conhecimento, valores e educação para o futuro!</p>
           </header>
+          {linkFailed && <Alert>Este link de recuperação venceu ou já foi usado. Peça um novo em “Esqueci minha senha”.</Alert>}
           <div className="grid grid-cols-2 rounded-lg bg-[#e8e5dc] p-1">
             {([['Aluno', true], ['Equipe', false]] as const).map(([label, value]) => (
               <button type="button" key={label} aria-pressed={student === value}
@@ -53,8 +58,11 @@ export default function Login() {
           </Field>
           {error && <Alert>{error}</Alert>}
           <Button type="submit" busy={isSubmitting} className="w-full">Entrar</Button>
-          <p className="text-center text-sm text-[#5d6477]">Esqueceu a senha? Peça à secretaria uma senha temporária.</p>
+          {student
+            ? <p className="text-center text-sm text-[#5d6477]">Esqueceu a senha? Peça à secretaria uma senha temporária.</p>
+            : <button type="button" className="w-full text-sm font-bold text-brand underline" onClick={() => { sessionStorage.removeItem(LINK_ERROR); setForgot(getValues('user') ?? '') }}>Esqueci minha senha</button>}
         </form>
+        {forgot !== null && <ForgotPassword initial={forgot} onClose={() => setForgot(null)} />}
       </main>
       <p className="mt-6 text-center text-sm text-[#5d6477]">Notas, médias e boletins em um só lugar.<br />Protótipo com dados fictícios</p>
     </div>

@@ -7,8 +7,10 @@ import { HashRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './contexts/Auth'
 import App from './App'
+import { openRecoveryLink } from './lib/recovery'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
-createRoot(document.getElementById('root')!).render(
+// o link de recuperação é tratado antes de o roteador ler o endereço
+openRecoveryLink().finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode><QueryClientProvider client={client}><HashRouter><AuthProvider><App /></AuthProvider></HashRouter></QueryClientProvider></StrictMode>,
-)
+))
