@@ -25,7 +25,7 @@ function StaffDashboard() {
   const q = useQuery({
     queryKey: ['dashboard'], enabled: staff,
     queryFn: async () => {
-      const [students, teachers, subjects] = await Promise.all([count('students'), count('teachers'), count('subjects')])
+      const [students, teachers, subjects] = await Promise.all([count('students'), count('teachers'), supabase.from('subjects').select('id', { count: 'exact', head: true }).eq('status', 'active').then((r) => { if (r.error) throw r.error; return r.count ?? 0 })])
       const closed = ok(await supabase.from('academic_closures').select('class_id').eq('status', 'closed'))
       return { students, teachers, subjects, closed }
     },

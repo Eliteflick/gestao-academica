@@ -11,7 +11,7 @@ export const useClasses = () => useQuery({
   queryKey: ['classes'],
   queryFn: async () => ok(await supabase.from('classes')
     .select('id, name, shift, grade_level, education_stage, school_year_id, school_years!classes_school_year_id_institution_id_fkey(year)')
-    .order('name')) as unknown as ClassRow[],
+    .eq('status', 'active').order('name')) as unknown as ClassRow[],
 })
 
 export const useClassSubjects = (classId: string) => useQuery({

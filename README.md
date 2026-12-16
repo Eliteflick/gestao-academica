@@ -1,6 +1,6 @@
 # Gestão Acadêmica (protótipo)
 
-Sistema de notas, médias e boletins para Ensino Fundamental e Médio. **Somente dados fictícios.**
+Sistema de notas, médias e boletins para Ensino Fundamental. **Somente dados fictícios.**
 
 Site: https://eliteflick.github.io/gestao-academica/
 

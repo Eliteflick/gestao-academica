@@ -8,7 +8,6 @@ import { classLabel } from '../components/ClassPicker'
 import { Alert, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 
 const shifts: Record<string, string> = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', integral: 'Integral' }
-const stages: Record<string, string> = { fundamental: 'Fundamental', medio: 'Médio' }
 
 export function Classes() {
   const me = useMe()
@@ -33,7 +32,7 @@ export function Classes() {
           <Link key={c.id} to={`/turmas/${c.id}`}>
             <Card className="transition hover:border-brand hover:shadow-md">
               <p className="font-display text-2xl font-semibold">{c.name}</p>
-              <p className="text-[#5d6477]">Ensino {stages[c.education_stage]} · {shifts[c.shift]} · {c.school_years?.year}</p>
+              <p className="text-[#5d6477]">{shifts[c.shift]} · {c.school_years?.year}</p>
             </Card>
           </Link>
         ))}
@@ -43,7 +42,6 @@ export function Classes() {
           <div className="space-y-3">
             <Field label="Nome"><input {...field('name')} placeholder="Ex.: 8º B" /></Field>
             <Field label="Ano letivo"><select {...field('school_year_id')}>{years.data?.map((y) => <option key={y.id} value={y.id}>{y.year}</option>)}</select></Field>
-            <Field label="Etapa"><select {...field('education_stage')}><option value="fundamental">Ensino Fundamental</option><option value="medio">Ensino Médio</option></select></Field>
             <Field label="Ano ou série"><input type="number" min={1} max={9} {...field('grade_level')} /></Field>
             <Field label="Turno"><select {...field('shift')}>{Object.entries(shifts).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             {error && <Alert>{error}</Alert>}
@@ -130,7 +128,7 @@ export function Subjects() {
   const me = useMe()
   const [form, setForm] = useState({ name: '', code: '', education_stage: 'fundamental' })
   const [error, setError] = useState('')
-  const q = useQuery({ queryKey: ['subjects'], queryFn: async () => ok(await supabase.from('subjects').select('id, name, code, education_stage').order('name')) })
+  const q = useQuery({ queryKey: ['subjects'], queryFn: async () => ok(await supabase.from('subjects').select('id, name, code').eq('status', 'active').order('name')) })
   async function create() {
     const { error } = await supabase.from('subjects').insert({ ...form, institution_id: me.inst })
     if (error) return setError('Não foi possível criar. O código já pode estar em uso.')
@@ -139,16 +137,15 @@ export function Subjects() {
   return (
     <>
       <Header title="Disciplinas" />
-      <Card className="mb-4 grid items-end gap-3 md:grid-cols-4">
+      <Card className="mb-4 grid items-end gap-3 md:grid-cols-3">
         <Field label="Nome"><input className="field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
         <Field label="Código"><input className="field" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></Field>
-        <Field label="Etapa"><select className="field" value={form.education_stage} onChange={(e) => setForm({ ...form, education_stage: e.target.value })}><option value="fundamental">Fundamental</option><option value="medio">Médio</option></select></Field>
         <Button disabled={!form.name.trim() || !form.code.trim()} onClick={create}>Adicionar</Button>
       </Card>
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <Card>
         <State q={q} empty={q.data?.length === 0} />
-        <Table head={['Nome', 'Código', 'Etapa']}>{q.data?.map((s) => <tr key={s.id}><td className="font-semibold">{s.name}</td><td>{s.code}</td><td>{stages[s.education_stage]}</td></tr>)}</Table>
+        <Table head={['Nome', 'Código']}>{q.data?.map((s) => <tr key={s.id}><td className="font-semibold">{s.name}</td><td>{s.code}</td></tr>)}</Table>
       </Card>
     </>
   )

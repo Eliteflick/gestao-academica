@@ -64,7 +64,7 @@ export default function Team() {
   )
 }
 
-function NewMember({ onClose, onCreated }: { onClose: () => void; onCreated: (p: { user: string; value: string }) => void }) {
+export function NewMember({ onlyTeacher, onClose, onCreated }: { onlyTeacher?: boolean; onClose: () => void; onCreated: (p: { user: string; value: string }) => void }) {
   const me = useMe()
   const [fullName, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -79,11 +79,11 @@ function NewMember({ onClose, onCreated }: { onClose: () => void; onCreated: (p:
     } catch (e) { setError((e as Error).message); setBusy(false) }
   }
   return (
-    <Modal title="Nova conta" onClose={onClose}>
+    <Modal title={onlyTeacher ? 'Novo professor' : 'Nova conta'} onClose={onClose}>
       <div className="space-y-3">
-        <Field label="Perfil"><select className="field" value={role} onChange={(e) => setRole(e.target.value)}>
+        {!onlyTeacher && <Field label="Perfil"><select className="field" value={role} onChange={(e) => setRole(e.target.value)}>
           <option value="teacher">Professor</option>{me.role === 'master' && <option value="admin">Administrador Geral</option>}
-        </select></Field>
+        </select></Field>}
         <Field label="Nome completo"><input className="field" value={fullName} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="E-mail"><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         {error && <Alert>{error}</Alert>}

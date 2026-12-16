@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { useAuth, type Role } from './contexts/Auth'
 import Layout from './components/Layout'
 import Login from './pages/Login'
+import Teachers from './pages/Teachers'
 import { Gate, Account } from './pages/Security'
 import Dashboard from './pages/Dashboard'
 import Students from './pages/Students'
@@ -32,6 +33,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={me.role === 'student' ? <Boletim /> : <Dashboard />} />
         <Route path="/alunos" element={only(staff, <Students />)} />
+        <Route path="/professores" element={only(staff, <Teachers />)} />
         <Route path="/equipe" element={only(staff, <Team />)} />
         <Route path="/turmas" element={only(all, <Classes />)} />
         <Route path="/turmas/:id" element={only(all, <ClassDetail />)} />

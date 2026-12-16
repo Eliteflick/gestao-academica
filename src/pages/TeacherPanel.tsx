@@ -7,7 +7,7 @@ import { byName } from '../domain/grades'
 import { pendingByAssessment } from '../domain/pending'
 import { Badge, Card, Header, State } from '../components/ui'
 
-type Subject = { id: string; class_id: string; subjects: { name: string }; classes: { name: string } }
+type Subject = { id: string; class_id: string; subjects: { name: string }; classes: { name: string; status: string } }
 type Assessment = { id: string; name: string; class_subject_id: string; period_id: string; academic_periods: { name: string; sequence: number; parent_id: string | null } }
 type Grade = { assessment_id: string; enrollment_id: string; status: string }
 const PAGE = 1000
@@ -15,7 +15,7 @@ const PAGE = 1000
 async function load() {
   // o banco devolve apenas as disciplinas em que o professor está vinculado
   const subjects = ok(await supabase.from('class_subjects')
-    .select('id, class_id, subjects(name), classes!class_subjects_class_id_institution_id_fkey(name)')) as unknown as Subject[]
+    .select('id, class_id, subjects(name), classes!class_subjects_class_id_institution_id_fkey(name, status)')).filter((s) => (s.classes as unknown as { status: string }).status === 'active') as unknown as Subject[]
   if (!subjects.length) return []
   const ids = subjects.map((s) => s.id)
   const [assessments, enrollments, closures] = await Promise.all([
@@ -36,21 +36,24 @@ async function load() {
 
   return subjects.map((s) => {
     const roster = students.filter((e) => e.class_id === s.class_id).map((e) => e.id)
-    const open = all.filter((a) => a.class_subject_id === s.id &&
-      !closed.some((c) => c.class_id === s.class_id && (c.period_id === a.period_id || c.period_id === a.academic_periods.parent_id)))
+    const isClosed = (a: Assessment) => closed.some((c) => c.class_id === s.class_id && (c.period_id === a.period_id || c.period_id === a.academic_periods.parent_id))
+    // todas as notas do ano, período a período
+    const mine = all.filter((a) => a.class_subject_id === s.id)
       .sort((a, b) => a.academic_periods.sequence - b.academic_periods.sequence || a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))
-    // mostra o primeiro período ainda aberto
-    const period = open[0]?.period_id
-    const current = open.filter((a) => a.period_id === period)
-    const pending = pendingByAssessment(current.map((a) => a.id), roster, grades)
-    return { ...s, students: roster.length, periodName: open[0]?.academic_periods.name, assessments: current.map((a) => ({ id: a.id, name: a.name, pending: pending[a.id] })) }
+    const pending = pendingByAssessment(mine.map((a) => a.id), roster, grades)
+    const periods = [...new Set(mine.map((a) => a.period_id))].map((id) => {
+      const items = mine.filter((a) => a.period_id === id)
+      const done = isClosed(items[0])
+      return { id, name: items[0].academic_periods.name, closed: done, assessments: items.map((a) => ({ id: a.id, name: a.name, pending: done ? 0 : pending[a.id] })) }
+    })
+    return { ...s, students: roster.length, periods }
   }).sort(byName((s) => `${s.classes.name} ${s.subjects.name}`))
 }
 
 export default function TeacherPanel() {
   const me = useMe()
   const q = useQuery({ queryKey: ['teacher-panel', me.id], queryFn: load })
-  const total = q.data?.reduce((n, s) => n + s.assessments.reduce((m, a) => m + a.pending, 0), 0) ?? 0
+  const total = q.data?.reduce((n, s) => n + s.periods.flatMap((p) => p.assessments).reduce((m, a) => m + a.pending, 0), 0) ?? 0
   const classes = new Set(q.data?.map((s) => s.class_id)).size
 
   return (
@@ -69,18 +72,22 @@ export default function TeacherPanel() {
                 <h2 className="font-display text-xl font-semibold">{s.subjects.name} · {s.classes.name}</h2>
                 <span className="text-sm text-[#5d6477]">{s.students} alunos</span>
               </div>
-              <p className="mb-2 text-sm font-bold">{s.periodName ? `Em aberto: ${s.periodName}` : 'Todos os períodos encerrados'}</p>
-              <ul className="divide-y divide-[#eeebe3]">
-                {s.assessments.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between gap-2 py-2">
-                    <span className="font-semibold">{a.name}</span>
-                    <span className="ml-auto">{a.pending ? <Badge tone="yellow">{a.pending} pendente(s)</Badge> : <Badge tone="green">Completa</Badge>}</span>
-                    <Link className="flex items-center gap-1 text-sm font-bold text-brand underline" to={`/notas?turma=${s.class_id}&disciplina=${s.id}&avaliacao=${a.id}`}>
-                      <PencilLine className="size-4" />Lançar
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              {s.periods.map((p) => (
+                <section key={p.id} className="mb-3">
+                  <h3 className="flex items-center gap-2 text-sm font-bold">{p.name}{p.closed && <Badge>Encerrado</Badge>}</h3>
+                  <ul className="divide-y divide-[#eeebe3]">
+                    {p.assessments.map((a) => (
+                      <li key={a.id} className="flex items-center justify-between gap-2 py-2">
+                        <span className="font-semibold">{a.name}</span>
+                        <span className="ml-auto">{!p.closed && (a.pending ? <Badge tone="yellow">{a.pending} pendente(s)</Badge> : <Badge tone="green">Completa</Badge>)}</span>
+                        <Link className="flex items-center gap-1 text-sm font-bold text-brand underline" to={`/notas?turma=${s.class_id}&disciplina=${s.id}&avaliacao=${a.id}`}>
+                          <PencilLine className="size-4" />{p.closed ? 'Ver' : 'Lançar'}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
               <Link className="mt-3 flex items-center gap-1 text-sm font-bold text-brand underline" to={`/resultados?turma=${s.class_id}&disciplina=${s.id}`}>
                 <BarChart3 className="size-4" />Médias e recuperação
               </Link>
