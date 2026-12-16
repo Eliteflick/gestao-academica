@@ -62,6 +62,32 @@ Deno.serve(async (req) => {
     return reply(201, { id, temporaryPassword: password });
   }
 
+  // lista da turma: um aluno por chamada; a matrícula é gerada no banco
+  if (b.action === "import_student") {
+    const name = (b.fullName ?? "").trim();
+    if (name.length < 3 || name.length > 120 || !b.classId || !b.institutionId) return reply(400, { error: "Dados incompletos" });
+    const check = await admin.rpc("account_check", { ...base, p_target_role: "student" });
+    if (check.error) return reply(403, { error: "Sem permissão" });
+    const password = temporaryPassword();
+    const created = await admin.auth.admin.createUser({ email: `${crypto.randomUUID()}@alunos.invalid`, password, email_confirm: true });
+    if (created.error) return reply(400, { error: "Não foi possível criar a conta" });
+    const { data: registration, error } = await admin.rpc("import_student", { ...base, p_user: created.data.user.id, p_full_name: name, p_class: b.classId });
+    if (error) {
+      await admin.auth.admin.deleteUser(created.data.user.id);
+      return reply(400, { error: "Cadastro recusado" });
+    }
+    return reply(201, { registration, temporaryPassword: password });
+  }
+
+  if (b.action === "delete_admin" && b.userId) {
+    const removed = await admin.rpc("remove_admin", { ...base, p_user: b.userId });
+    if (removed.error) return reply(403, { error: "Sem permissão" });
+    // exclusão lógica no login: apaga o acesso e libera o e-mail
+    const gone = await admin.auth.admin.deleteUser(b.userId, true);
+    if (gone.error) return reply(200, { warning: "Acesso removido, mas o e-mail não foi liberado para novo cadastro." });
+    return reply(200, { ok: true });
+  }
+
   if (["block", "unblock", "reset_password"].includes(b.action ?? "") && b.userId) {
     const action = b.action === "reset_password" ? "force_password_change" : b.action!;
     const first = await admin.rpc("account_update", { ...base, p_user: b.userId, p_action: action });

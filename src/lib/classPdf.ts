@@ -132,3 +132,16 @@ export async function exportReportPdf(c: ClassRow, schoolName: string, subjectId
   if (!data.length) header(doc, logo, schoolName, `${classLine(c)} · sem disciplinas cadastradas`)
   save(doc, `boletim ${c.name}${subjectId && data[0] ? ` ${data[0].subject.subjects.name}` : ''}`)
 }
+
+export type Access = { name: string; registration: string; password: string }
+
+/** Folha de entrega dos logins criados pela lista. É a única cópia das senhas temporárias. */
+export async function exportAccessPdf(list: Access[], schoolName: string, className: string) {
+  const [{ jsPDF }, { autoTable }, logo] = await libs()
+  const doc = new jsPDF()
+  header(doc, logo, schoolName, `Acessos dos alunos · ${className}`)
+  doc.setFontSize(9).text(`Entre em ${location.origin}${location.pathname} com a matrícula e a senha. A senha é trocada no primeiro acesso.`, 14, 36)
+  autoTable(doc, { ...style, startY: 41, head: [['Aluno', 'Matrícula', 'Senha temporária']], body: list.map((a) => [a.name, a.registration, a.password]),
+    styles: { fontSize: 10 }, columnStyles: { 2: { font: 'courier' } } })
+  save(doc, `Acessos ${className}`)
+}

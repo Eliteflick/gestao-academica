@@ -12,7 +12,9 @@ const perms = { edit_grades: 'Corrigir notas', close_periods: 'Encerrar período
 export default function Team() {
   const me = useMe()
   const qc = useQueryClient()
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<'admin' | 'teacher' | null>(null)
+  const [removing, setRemoving] = useState<Member | null>(null)
+  const [busy, setBusy] = useState(false)
   const [password, setPassword] = useState<{ user: string; value: string } | null>(null)
   const [error, setError] = useState('')
   const q = useQuery({
@@ -32,9 +34,23 @@ export default function Team() {
     q.refetch()
   }
 
+  async function remove() {
+    setBusy(true); setError('')
+    try {
+      const r = await callFunction<{ warning?: string }>('admin-accounts', { action: 'delete_admin', userId: removing!.user_id, institutionId: me.inst })
+      setError(r.warning ?? '')
+      setRemoving(null)
+      await qc.invalidateQueries({ queryKey: ['team'] })
+    } catch (e) { setError((e as Error).message) }
+    setBusy(false)
+  }
+
   return (
     <>
-      <Header title="Equipe" hint="Administradores e professores"><Button onClick={() => setCreating(true)}>Nova conta</Button></Header>
+      <Header title="Equipe" hint="Administradores e professores">
+        {me.role === 'master' && <Button onClick={() => setCreating('admin')}>Novo administrador</Button>}
+        <Button variant={me.role === 'master' ? 'ghost' : 'primary'} onClick={() => setCreating('teacher')}>Novo professor</Button>
+      </Header>
       <Card className="space-y-3">
         {error && <Alert>{error}</Alert>}
         <State q={q} />
@@ -51,24 +67,36 @@ export default function Team() {
                     </label>)) : <span className="text-sm text-[#5d6477]">{m.role === 'master' ? 'Todas' : 'Próprias turmas'}</span>}</td>
                   <td>{m.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
                   <td>{manageable && <AccountActions userId={m.user_id} blocked={m.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
-                    onPassword={(value) => setPassword({ user: m.profiles.full_name, value })} onDone={() => q.refetch()} />}</td>
+                    onPassword={(value) => setPassword({ user: m.profiles.full_name, value })} onDone={() => q.refetch()} />}
+                    {me.role === 'master' && m.role === 'admin' && <button className="mt-1 text-sm font-bold text-red-700 underline" onClick={() => { setError(''); setRemoving(m) }}>Excluir</button>}</td>
                 </tr>
               )
             })}
           </Table>
         )}
       </Card>
-      {creating && <NewMember onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); setPassword(p); qc.invalidateQueries({ queryKey: ['team'] }) }} />}
+      {creating && <NewMember role={creating} onClose={() => setCreating(null)} onCreated={(p) => { setCreating(null); setPassword(p); qc.invalidateQueries({ queryKey: ['team'] }) }} />}
+      {removing && (
+        <Modal title="Excluir administrador?" onClose={() => !busy && setRemoving(null)}>
+          <div className="space-y-3">
+            <p><b>{removing.profiles.full_name}</b> perde o acesso agora e não há como desfazer. O que essa pessoa fez continua na auditoria.</p>
+            {error && <Alert>{error}</Alert>}
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="ghost" disabled={busy} onClick={() => setRemoving(null)}>Cancelar</Button>
+              <Button variant="danger" busy={busy} onClick={remove}>Sim, excluir</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {password && <TempPassword {...password} onClose={() => setPassword(null)} />}
     </>
   )
 }
 
-export function NewMember({ onlyTeacher, onClose, onCreated }: { onlyTeacher?: boolean; onClose: () => void; onCreated: (p: { user: string; value: string }) => void }) {
+export function NewMember({ role, onClose, onCreated }: { role: 'admin' | 'teacher'; onClose: () => void; onCreated: (p: { user: string; value: string }) => void }) {
   const me = useMe()
   const [fullName, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState('teacher')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit() {
@@ -79,11 +107,8 @@ export function NewMember({ onlyTeacher, onClose, onCreated }: { onlyTeacher?: b
     } catch (e) { setError((e as Error).message); setBusy(false) }
   }
   return (
-    <Modal title={onlyTeacher ? 'Novo professor' : 'Nova conta'} onClose={onClose}>
+    <Modal title={role === 'admin' ? 'Novo administrador' : 'Novo professor'} onClose={onClose}>
       <div className="space-y-3">
-        {!onlyTeacher && <Field label="Perfil"><select className="field" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="teacher">Professor</option>{me.role === 'master' && <option value="admin">Administrador</option>}
-        </select></Field>}
         <Field label="Nome completo"><input className="field" value={fullName} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="E-mail"><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         {error && <Alert>{error}</Alert>}

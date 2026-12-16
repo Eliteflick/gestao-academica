@@ -7,6 +7,7 @@ import { useClasses, useClassSubjects, useRoster, type ClassRow } from '../lib/q
 import { classLabel } from '../components/ClassPicker'
 import { Alert, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 import ExportPdf from '../components/ExportPdf'
+import ImportStudents from '../components/ImportStudents'
 
 const shifts: Record<string, string> = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', integral: 'Integral' }
 
@@ -104,6 +105,7 @@ export function ClassDetail() {
   const roster = useRoster(id)
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState(false)
+  const [importing, setImporting] = useState(false)
   const extra = useQuery({
     queryKey: ['class-extra', id], enabled: staff,
     queryFn: async () => ({
@@ -138,6 +140,7 @@ export function ClassDetail() {
         {staff && c && <><Button variant="ghost" onClick={() => setRenaming(true)}>Editar turma</Button><ExportPdf classes={[c]} label="Exportar PDF" /></>}
         {c && <ExportPdf classes={[c]} label={staff ? 'Boletim da turma (PDF)' : 'Boletim das minhas disciplinas (PDF)'} report />}
       </Header>
+      {importing && c && <ImportStudents classId={c.id} className={classLabel(c)} enrolled={(roster.data ?? []).map((r) => r.name)} onClose={() => setImporting(false)} />}
       {renaming && c && <EditClass turma={c} onClose={() => setRenaming(false)} />}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <div className="grid gap-4 xl:grid-cols-2">
@@ -162,7 +165,10 @@ export function ClassDetail() {
           )}
         </Card>
         <Card>
-          <h2 className="font-display mb-2 text-xl font-semibold">Alunos ({roster.data?.length ?? 0})</h2>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-semibold">Alunos ({roster.data?.length ?? 0})</h2>
+            {staff && c && roster.data && <Button onClick={() => setImporting(true)}>Enviar lista de alunos (.txt)</Button>}
+          </div>
           <State q={roster} empty={roster.data?.length === 0} />
           <Table head={['Nome', 'Matrícula']}>{roster.data?.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.registration}</td></tr>)}</Table>
         </Card>

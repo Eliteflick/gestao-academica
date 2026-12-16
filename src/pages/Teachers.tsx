@@ -102,7 +102,7 @@ export default function Teachers() {
           </Table>
         )}
       </Card>
-      {creating && <NewMember onlyTeacher onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); setPassword(p); qc.invalidateQueries() }} />}
+      {creating && <NewMember role="teacher" onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); setPassword(p); qc.invalidateQueries() }} />}
       {password && <TempPassword {...password} onClose={() => setPassword(null)} />}
     </>
   )
