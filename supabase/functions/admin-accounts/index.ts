@@ -117,6 +117,20 @@ Deno.serve(async (req) => {
     return reply(200, { result: removed.data });
   }
 
+  if (b.action === "change_email" && b.userId) {
+    const email = (b.email ?? "").trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return reply(400, { error: "E-mail inválido" });
+    // o banco confirma que quem pede pode e que o alvo é um professor, antes de mexer no login
+    const set = await admin.rpc("set_teacher_email", { ...base, p_user: b.userId, p_email: email });
+    if (set.error) return reply(403, { error: "Sem permissão" });
+    const changed = await admin.auth.admin.updateUserById(b.userId, { email, email_confirm: true });
+    if (changed.error) {
+      await admin.rpc("set_teacher_email", { ...base, p_user: b.userId, p_email: set.data });
+      return reply(400, { error: changed.error.code === "email_exists" ? "Este e-mail já está em uso" : "Não foi possível alterar o e-mail" });
+    }
+    return reply(200, { ok: true });
+  }
+
   if (["block", "unblock", "reset_password"].includes(b.action ?? "") && b.userId) {
     const action = b.action === "reset_password" ? "force_password_change" : b.action!;
     const first = await admin.rpc("account_update", { ...base, p_user: b.userId, p_action: action });
