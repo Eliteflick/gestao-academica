@@ -1,0 +1,10 @@
+project_id = "gestao-academica-prototipo"
+
+[auth]
+enable_signup = false
+
+[functions.student-login]
+verify_jwt = false
+
+[functions.admin-accounts]
+verify_jwt = false
