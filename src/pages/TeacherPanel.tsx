@@ -4,14 +4,14 @@ import { BarChart3, PencilLine } from 'lucide-react'
 import { ok, supabase } from '../lib/supabase'
 import { useMe } from '../contexts/Auth'
 import { byName } from '../domain/grades'
-import { pendingByAssessment } from '../domain/pending'
+import { pendingByAssessment, unpublished } from '../domain/pending'
 import { Badge, Card, Header, State } from '../components/ui'
 import ExportPdf from '../components/ExportPdf'
 import { useClasses } from '../lib/queries'
 
 type Subject = { id: string; class_id: string; subjects: { name: string }; classes: { name: string; status: string } }
 type Assessment = { id: string; name: string; class_subject_id: string; period_id: string; academic_periods: { name: string; sequence: number; parent_id: string | null } }
-type Grade = { assessment_id: string; enrollment_id: string; status: string }
+type Grade = { assessment_id: string; enrollment_id: string; status: string; grade_value: number | null }
 const PAGE = 1000
 
 async function load() {
@@ -26,13 +26,17 @@ async function load() {
     supabase.from('academic_closures').select('class_id, period_id').eq('status', 'closed'),
   ])
   const all = ok(assessments) as unknown as Assessment[]
-  const grades: Grade[] = []
-  for (let from = 0; ; from += PAGE) {
-    const rows = ok(await supabase.from('grades').select('assessment_id, enrollment_id, status')
-      .in('assessment_id', all.map((a) => a.id)).order('id').range(from, from + PAGE - 1)) as Grade[]
-    grades.push(...rows)
-    if (rows.length < PAGE) break
+  // em páginas de 1000, o limite de cada consulta
+  async function every(table: 'grades' | 'published_grades') {
+    const list: Grade[] = []
+    for (let from = 0; ; from += PAGE) {
+      const rows = ok(await supabase.from(table).select('assessment_id, enrollment_id, status, grade_value')
+        .in('assessment_id', all.map((a) => a.id)).order('assessment_id').order('enrollment_id').range(from, from + PAGE - 1)) as Grade[]
+      list.push(...rows)
+      if (rows.length < PAGE) return list
+    }
   }
+  const [grades, published] = await Promise.all([every('grades'), every('published_grades')])
   const closed = ok(closures)
   const students = ok(enrollments)
 
@@ -43,10 +47,11 @@ async function load() {
     const mine = all.filter((a) => a.class_subject_id === s.id)
       .sort((a, b) => a.academic_periods.sequence - b.academic_periods.sequence || a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))
     const pending = pendingByAssessment(mine.map((a) => a.id), roster, grades)
+    const waiting = unpublished(grades, published).filter((g) => roster.includes(g.enrollment_id))
     const periods = [...new Set(mine.map((a) => a.period_id))].map((id) => {
       const items = mine.filter((a) => a.period_id === id)
       const done = isClosed(items[0])
-      return { id, name: items[0].academic_periods.name, closed: done, assessments: items.map((a) => ({ id: a.id, name: a.name, pending: done ? 0 : pending[a.id] })) }
+      return { id, name: items[0].academic_periods.name, closed: done, assessments: items.map((a) => ({ id: a.id, name: a.name, pending: done ? 0 : pending[a.id], waiting: done ? 0 : waiting.filter((g) => g.assessment_id === a.id).length })) }
     })
     return { ...s, students: roster.length, periods }
   }).sort(byName((s) => `${s.classes.name} ${s.subjects.name}`))
@@ -82,9 +87,9 @@ export default function TeacherPanel() {
                     {p.assessments.map((a) => (
                       <li key={a.id} className="flex items-center justify-between gap-2 py-2">
                         <span className="font-semibold">{a.name}</span>
-                        <span className="ml-auto">{!p.closed && (a.pending ? <Badge tone="yellow">{a.pending} pendente(s)</Badge> : <Badge tone="green">Completa</Badge>)}</span>
+                        <span className="ml-auto">{!p.closed && (a.waiting ? <Badge tone="blue">{a.waiting} a lançar</Badge> : a.pending ? <Badge tone="yellow">{a.pending} pendente(s)</Badge> : <Badge tone="green">Lançada</Badge>)}</span>
                         <Link className="flex items-center gap-1 text-sm font-bold text-brand underline" to={`/notas?turma=${s.class_id}&disciplina=${s.id}&avaliacao=${a.id}`}>
-                          <PencilLine className="size-4" />{p.closed ? 'Ver' : 'Lançar'}
+                          <PencilLine className="size-4" />{p.closed ? 'Ver' : 'Editar notas'}
                         </Link>
                       </li>
                     ))}

@@ -17,7 +17,7 @@ async function load(userId: string) {
   const subjects = ok(await supabase.from('class_subjects').select('id, subjects(name)').eq('class_id', enrollment.class_id)) as unknown as Subject[]
   const assessments = ok(await supabase.from('assessments').select('id, name, class_subject_id, period_id').in('class_subject_id', subjects.map((s) => s.id)).eq('status', 'active')) as Assessment[]
   const [grades, periodResults, annual, rule, periods] = await Promise.all([
-    supabase.from('grades').select('assessment_id, grade_value, status').eq('enrollment_id', enrollment.id),
+    supabase.from('published_grades').select('assessment_id, grade_value, status').eq('enrollment_id', enrollment.id),
     supabase.from('period_results').select('class_subject_id, period_id, final_average').eq('enrollment_id', enrollment.id).is('superseded_at', null),
     supabase.from('academic_results').select('class_subject_id, final_average, final_status').eq('enrollment_id', enrollment.id).is('superseded_at', null),
     supabase.rpc('class_rule', { p_class: enrollment.class_id }),
@@ -41,7 +41,7 @@ export default function Boletim() {
     const low = g?.grade_value != null && Number(g.grade_value) < d.min
     return (
       <span key={a.id} className={`rounded-lg border px-2.5 py-1 text-sm ${low ? 'border-yellow-400 bg-yellow-100' : 'border-[#e4e1d8]'} ${g?.grade_value == null ? 'border-dashed text-[#5d6477]' : ''}`}>
-        {a.name}: <b>{g?.status === 'excused' ? 'dispensada' : g?.grade_value == null ? 'pendente' : fmt(g.grade_value)}</b>
+        {a.name}: <b>{g?.status === 'excused' ? 'dispensada' : g?.grade_value == null ? 'não lançada' : fmt(g.grade_value)}</b>
       </span>
     )
   }

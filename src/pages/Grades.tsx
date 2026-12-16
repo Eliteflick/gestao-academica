@@ -6,6 +6,7 @@ import { ok, supabase } from '../lib/supabase'
 import { isStaff, useMe } from '../contexts/Auth'
 import { useClasses, useClassSubjects, useClosures, useRoster, type RosterLine } from '../lib/queries'
 import { fmt, parseGrade } from '../domain/grades'
+import { unpublished } from '../domain/pending'
 import { ClassPicker } from '../components/ClassPicker'
 import { Alert, Badge, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 
@@ -59,6 +60,9 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
   const rule = useQuery({ queryKey: ['class-rule', classId], queryFn: async () => ok(await supabase.rpc('class_rule', { p_class: classId }))[0] as { minimum_average: number } })
   const grades = useQuery({ queryKey: ['grades', assessment.id], queryFn: async () => ok(await supabase.from('grades').select('enrollment_id, grade_value, status, version').eq('assessment_id', assessment.id)) as Grade[] })
 
+  const published = useQuery({ queryKey: ['published', assessment.id], queryFn: async () => ok(await supabase.from('published_grades').select('enrollment_id, grade_value, status').eq('assessment_id', assessment.id)) as Omit<Grade, 'version'>[] })
+  const [launching, setLaunching] = useState<string | null>(null) // id idempotente do salvamento que antecede o lançamento
+
   const draftKey = `rascunho:${assessment.id}`
   const [draft, setDraft] = useState<Record<string, Entry>>(() => { try { return JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') } catch { return {} } })
   useEffect(() => sessionStorage.setItem(draftKey, JSON.stringify(draft)), [draft, draftKey])
@@ -84,22 +88,53 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
   const hasErrors = Object.values(draft).some((e) => !e.excused && parseGrade(e.text, max).error)
   const label = (status: string, value: number | null) => (status === 'excused' ? 'Dispensada' : status === 'pending' ? 'Pendente' : fmt(value))
 
+  // salvas no banco e ainda não vistas pelo aluno, mais as que estão só na tela
+  const waiting = new Set(unpublished(
+    (grades.data ?? []).map((g) => ({ ...g, assessment_id: assessment.id })),
+    (published.data ?? []).map((g) => ({ ...g, assessment_id: assessment.id })),
+  ).map((g) => g.enrollment_id))
+  const toLaunch = (roster.data ?? []).flatMap((r) => {
+    const change = changes.find((c) => c.r.id === r.id)
+    if (!change && !waiting.has(r.id)) return []
+    const g = current(r.id)
+    return [{ r, status: change?.status ?? g!.status, value: change ? change.value : g!.grade_value }]
+  })
+
+  async function refresh() {
+    await Promise.all([qc.invalidateQueries({ queryKey: ['grades', assessment.id] }), qc.invalidateQueries({ queryKey: ['published', assessment.id] })])
+  }
+  const saveChanges = (request: string) => supabase.rpc('save_grades', {
+    p_assessment: assessment.id, p_justification: justification || null, p_request: request,
+    p_items: changes.map((c) => ({ enrollment_id: c.r.id, status: c.status, grade_value: c.value, version: c.version })),
+  })
+  async function launch() {
+    setBusy(true); setMessage(null)
+    if (changes.length) {
+      const { error } = await saveChanges(launching!)
+      if (error) { setBusy(false); return setMessage({ kind: 'error', text: `${error.message || 'Falha de conexão'}. O rascunho foi mantido.` }) }
+      setDraft({})
+    }
+    const { error } = await supabase.rpc('publish_grades', { p_assessment: assessment.id })
+    await refresh()
+    setBusy(false); setLaunching(null); setJustification('')
+    setMessage(error ? { kind: 'error', text: 'As notas foram salvas, mas não lançadas. Clique em “Lançar notas” novamente.' } : { kind: 'ok', text: 'Notas lançadas. Os alunos já podem vê-las.' })
+  }
+
   async function save() {
     setBusy(true); setMessage(null)
-    const { error } = await supabase.rpc('save_grades', {
-      p_assessment: assessment.id, p_justification: justification || null, p_request: review,
-      p_items: changes.map((c) => ({ enrollment_id: c.r.id, status: c.status, grade_value: c.value, version: c.version })),
-    })
+    const { error } = await saveChanges(review!)
     setBusy(false)
     if (error) return setMessage({ kind: 'error', text: `${error.message || 'Falha de conexão'}. O rascunho foi mantido.` })
     setReview(null); setDraft({}); setJustification('')
-    setMessage({ kind: 'ok', text: 'Notas salvas.' })
-    qc.invalidateQueries({ queryKey: ['grades', assessment.id] })
+    setMessage({ kind: 'ok', text: 'Rascunho salvo. Os alunos só veem depois de “Lançar notas”.' })
+    await refresh()
   }
 
   const set = (r: RosterLine, patch: Partial<Entry>) => { setMessage(null); setDraft((d) => ({ ...d, [r.id]: { ...entry(r.id), ...patch } })) }
 
-  if (roster.isLoading || grades.isLoading || roster.error || grades.error) return <State q={roster.error || roster.isLoading ? roster : grades} />
+  if (roster.isLoading || grades.isLoading || published.isLoading || roster.error || grades.error || published.error) {
+    return <State q={roster.error || roster.isLoading ? roster : grades.error || grades.isLoading ? grades : published} />
+  }
   return (
     <Card className="space-y-4">
       {closed && <Alert kind="info">Período encerrado. Para alterar, o Master precisa reabrir em “Encerramento”.</Alert>}
@@ -120,7 +155,8 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
                 {p.error && <span className="mt-1 flex items-center gap-1 text-sm text-red-700"><AlertCircle className="size-4" />{p.error}</span>}
               </td>
               <td>
-                {e.excused ? <Badge tone="blue">Dispensada</Badge> : p.error ? <Badge tone="red">Corrigir</Badge> : p.value === null ? <Badge>Pendente</Badge> : low ? <Badge tone="yellow">Abaixo da média</Badge> : <Badge tone="green">Lançada</Badge>}
+                {e.excused ? <Badge tone="blue">Dispensada</Badge> : p.error ? <Badge tone="red">Corrigir</Badge> : p.value === null ? <Badge>Pendente</Badge> : waiting.has(r.id) || changes.some((c) => c.r.id === r.id) ? <Badge tone="yellow">Não lançada</Badge> : <Badge tone="green">Lançada</Badge>}
+                {low && <span className="ml-2 text-xs font-bold">abaixo da média</span>}
                 {changes.some((c) => c.r.id === r.id) && <span className="ml-2 text-xs font-bold text-brand">não salva</span>}
               </td>
               {staff && <td><input type="checkbox" aria-label={`Dispensar ${r.name}`} disabled={closed} checked={e.excused} onChange={(ev) => set(r, { excused: ev.target.checked, text: '' })} /></td>}
@@ -129,12 +165,29 @@ function Sheet({ classId, assessment, staff }: { classId: string; assessment: As
         })}
       </Table>
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <span className="mr-auto text-sm text-[#5d6477]">{changes.length ? `${changes.length} alteração(ões) não salva(s)` : 'Tudo salvo'}</span>
+        <span className="mr-auto text-sm text-[#5d6477]">{changes.length ? `${changes.length} alteração(ões) não salva(s)` : toLaunch.length ? `${toLaunch.length} nota(s) salva(s), ainda não lançada(s)` : 'Nada a lançar'}</span>
         <Button variant="ghost" disabled={!Object.keys(draft).length} onClick={() => setDraft({})}>Descartar</Button>
-        <Button disabled={!changes.length || hasErrors || closed} onClick={() => { setMessage(null); setReview(crypto.randomUUID()) }}>Revisar e salvar</Button>
+        <Button variant="ghost" disabled={!changes.length || hasErrors || closed} onClick={() => { setMessage(null); setReview(crypto.randomUUID()) }}>Salvar rascunho</Button>
+        <Button disabled={!toLaunch.length || hasErrors || closed} onClick={() => { setMessage(null); setLaunching(crypto.randomUUID()) }}>Lançar notas</Button>
       </div>
+      {launching && (
+        <Modal title="Lançar notas?" onClose={() => !busy && setLaunching(null)}>
+          <p className="mb-3">Confira antes de confirmar. Os alunos passam a ver estas notas de <b>{assessment.academic_periods.name}, {assessment.name}</b>.</p>
+          <Table head={['Aluno', 'Nota que o aluno verá']}>
+            {toLaunch.map((c) => <tr key={c.r.id}><td>{c.r.name}</td><td className="font-bold">{c.status === 'pending' ? 'Sem nota (retirada)' : label(c.status, c.value)}</td></tr>)}
+          </Table>
+          <div className="mt-4 space-y-3">
+            {staff && changes.length > 0 && <Field label="Justificativa (obrigatória, fica na auditoria)"><textarea className="field" rows={2} value={justification} onChange={(e) => setJustification(e.target.value)} /></Field>}
+            {message?.kind === 'error' && <Alert>{message.text}</Alert>}
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="ghost" disabled={busy} onClick={() => setLaunching(null)}>Voltar e corrigir</Button>
+              <Button busy={busy} disabled={staff && changes.length > 0 && justification.trim().length < 10} onClick={launch}>Sim, lançar</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {review && (
-        <Modal title="Confirme as notas" onClose={() => setReview(null)}>
+        <Modal title="Salvar rascunho" onClose={() => setReview(null)}>
           <Table head={['Aluno', 'Antes', 'Depois']}>
             {changes.map((c) => <tr key={c.r.id}><td>{c.r.name}</td><td>{current(c.r.id) ? label(current(c.r.id)!.status, current(c.r.id)!.grade_value) : 'Pendente'}</td><td className="font-bold">{label(c.status, c.value)}</td></tr>)}
           </Table>

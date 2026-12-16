@@ -90,7 +90,7 @@ export async function exportReportPdf(c: ClassRow, schoolName: string, subjectId
   const data = await Promise.all(subjectRows.map(async (s) => {
     const assessments = ok(await supabase.from('assessments').select('id, name, period_id').eq('class_subject_id', s.id).eq('status', 'active')) as Assessment[]
     const [grades, partial, annual] = await Promise.all([
-      supabase.from('grades').select('assessment_id, enrollment_id, grade_value, status').in('assessment_id', assessments.map((a) => a.id)),
+      supabase.from('published_grades').select('assessment_id, enrollment_id, grade_value, status').in('assessment_id', assessments.map((a) => a.id)),
       supabase.from('period_results').select('enrollment_id, period_id, final_average, recovery_grade').eq('class_subject_id', s.id).is('superseded_at', null),
       supabase.from('academic_results').select('enrollment_id, annual_average, final_average, recovery_grade, final_status').eq('class_subject_id', s.id).is('superseded_at', null),
     ])
