@@ -17,12 +17,15 @@ export default function Team() {
   const [busy, setBusy] = useState(false)
   const [password, setPassword] = useState<{ user: string; value: string } | null>(null)
   const [error, setError] = useState('')
+  const [resetting, setResetting] = useState<Member | null>(null)
+  const [notice, setNotice] = useState('')
   const q = useQuery({
     queryKey: ['team'],
     queryFn: async () => ({
       members: (ok(await supabase.from('memberships').select('user_id, role, profiles!inner(full_name, account_status)').is('profiles.hidden_at', null).eq('institution_id', me.inst).in('role', ['master', 'admin', 'teacher'])) as unknown as Member[])
         .sort(byName((m) => m.profiles.full_name)),
       perms: ok(await supabase.from('admin_permissions').select('user_id, permission').eq('institution_id', me.inst)),
+      withMfa: new Set((ok(await supabase.rpc('admins_with_mfa', { p_institution: me.inst })) ?? []) as string[]),
     }),
   })
 
@@ -45,6 +48,18 @@ export default function Team() {
     setBusy(false)
   }
 
+  async function resetMfa() {
+    setBusy(true); setError('')
+    const r = await supabase.rpc('reset_admin_mfa', { p_institution: me.inst, p_user: resetting!.user_id })
+    if (r.error) setError('Não foi possível remover o autenticador.')
+    else {
+      setNotice(`Autenticador de ${resetting!.profiles.full_name} removido. No próximo login, um novo QR Code aparece para cadastro.`)
+      setResetting(null)
+      await q.refetch()
+    }
+    setBusy(false)
+  }
+
   return (
     <>
       <Header title="Equipe" hint="Administradores e professores">
@@ -52,7 +67,8 @@ export default function Team() {
         <Button variant={me.role === 'master' ? 'ghost' : 'primary'} onClick={() => setCreating('teacher')}>Novo professor</Button>
       </Header>
       <Card className="space-y-3">
-        {error && <Alert>{error}</Alert>}
+        {error && !resetting && <Alert>{error}</Alert>}
+        {notice && <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">{notice}</p>}
         <State q={q} />
         {q.data && (
           <Table head={['Nome', 'Perfil', 'Permissões', 'Conta', 'Ações']}>
@@ -71,7 +87,8 @@ export default function Team() {
                   <td>{m.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
                   <td>{manageable && <AccountActions userId={m.user_id} blocked={m.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
                     onPassword={(value) => setPassword({ user: m.profiles.full_name, value })} onDone={() => q.refetch()} />}
-                    {me.role === 'master' && m.role === 'admin' && <button className="mt-1 text-sm font-bold text-red-700 underline" onClick={() => { setError(''); setRemoving(m) }}>Excluir</button>}</td>
+                    {me.role === 'master' && m.role === 'admin' && <button className="mt-1 text-sm font-bold text-red-700 underline" onClick={() => { setError(''); setRemoving(m) }}>Excluir</button>}
+                    {m.role === 'admin' && m.user_id !== me.id && q.data.withMfa.has(m.user_id) && <button className="mt-1 block text-sm font-bold text-red-700 underline" onClick={() => { setError(''); setNotice(''); setResetting(m) }}>Remover autenticador</button>}</td>
                 </tr>
               )
             })}
@@ -87,6 +104,19 @@ export default function Team() {
             <div className="grid grid-cols-2 gap-2">
               <Button variant="ghost" disabled={busy} onClick={() => setRemoving(null)}>Cancelar</Button>
               <Button variant="danger" busy={busy} onClick={remove}>Sim, excluir</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {resetting && (
+        <Modal title="Remover autenticador?" onClose={() => !busy && setResetting(null)}>
+          <div className="space-y-3">
+            <p>Use quando <b>{resetting.profiles.full_name}</b> perdeu ou trocou o celular. Confirme que o pedido veio mesmo dessa pessoa.</p>
+            <p>As sessões abertas dela são encerradas e, no próximo login, um novo QR Code aparece. A ação fica registrada na auditoria.</p>
+            {error && <Alert>{error}</Alert>}
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="ghost" disabled={busy} onClick={() => setResetting(null)}>Cancelar</Button>
+              <Button variant="danger" busy={busy} onClick={resetMfa}>Sim, remover</Button>
             </div>
           </div>
         </Modal>
