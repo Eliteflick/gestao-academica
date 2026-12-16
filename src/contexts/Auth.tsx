@@ -44,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
+    await supabase.rpc('heartbeat', { p_leaving: true }) // sai do Monitor na hora
     await supabase.auth.signOut()
     queryClient.clear()
     sessionStorage.clear()
@@ -58,6 +59,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     return () => data.subscription.unsubscribe()
   }, [refresh])
+
+  // avisa o Monitor que esta sessão está aberta
+  useEffect(() => {
+    if (state.stage !== 'ready') return
+    const beat = () => void supabase.rpc('heartbeat', { p_leaving: false }).then(() => {})
+    beat()
+    const timer = window.setInterval(beat, 60_000)
+    return () => window.clearInterval(timer)
+  }, [state.stage])
 
   // encerra a sessão após 30 minutos sem uso
   useEffect(() => {

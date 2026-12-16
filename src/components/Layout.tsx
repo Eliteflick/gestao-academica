@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { BarChart3, BookOpen, CalendarCheck, ClipboardList, GraduationCap, History, Home, KeyRound, LogOut, Menu, PencilLine, Presentation, Scale, Users, UsersRound } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, CalendarCheck, ClipboardList, GraduationCap, History, Home, KeyRound, LogOut, Menu, PencilLine, Presentation, Scale, Users, UsersRound } from 'lucide-react'
 import Avatar from './Avatar'
 import { useAuth, type Role } from '../contexts/Auth'
 import { roleLabel } from '../domain/grades'
@@ -18,6 +18,7 @@ const items: [string, string, typeof Home, Role[]][] = [
   ['/equipe', 'Equipe', Users, ['master', 'admin']],
   ['/regras', 'Regras acadêmicas', Scale, ['master', 'admin', 'teacher']],
   ['/auditoria', 'Auditoria', History, ['master', 'admin', 'teacher']],
+  ['/monitor', 'Monitor', Activity, ['master']],
   ['/conta', 'Minha senha', KeyRound, ['master', 'admin', 'teacher', 'student']],
 ]
 
