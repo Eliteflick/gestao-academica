@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const secret = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")!)["default"];
-const origin = Deno.env.get("ALLOWED_ORIGIN") ?? "http://localhost:5173";
+const origin = Deno.env.get("ALLOWED_ORIGIN") ?? "https://eliteflick.github.io";
 const headers = {
   "Content-Type": "application/json",
   "Cache-Control": "no-store",
