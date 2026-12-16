@@ -20,6 +20,12 @@ function temporaryPassword(): string {
   return "Aa1!" + Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
+// Senha do primeiro acesso do aluno, a pedido da escola: matrícula@ano. A troca é obrigatória.
+function firstPassword(registration: string): string {
+  const year = /^20\d\d/.test(registration) ? registration.slice(0, 4) : String(new Date().getFullYear());
+  return `${registration}@${year}`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return reply(405, { error: "Método não permitido" });
@@ -45,7 +51,9 @@ Deno.serve(async (req) => {
     const check = await admin.rpc("account_check", { ...base, p_target_role: role });
     if (check.error) return reply(403, { error: "Sem permissão" });
 
-    const password = temporaryPassword();
+    const registration = (b.registration ?? "").trim();
+    if (role === "student" && !registration) return reply(400, { error: "Matrícula obrigatória" });
+    const password = role === "student" ? firstPassword(registration) : temporaryPassword();
     // aluno usa endereço interno; o e-mail pessoal (pode ser da família) fica no cadastro
     const email = role === "student" ? `${crypto.randomUUID()}@alunos.invalid` : b.email!;
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
@@ -76,7 +84,19 @@ Deno.serve(async (req) => {
       await admin.auth.admin.deleteUser(created.data.user.id);
       return reply(400, { error: "Cadastro recusado" });
     }
-    return reply(201, { registration, temporaryPassword: password });
+    // a matrícula só existe agora: grava a senha padrão e volta a exigir a troca (o gatilho a libera)
+    const userId = created.data.user.id;
+    const initial = firstPassword(registration as string);
+    const changed = await admin.auth.admin.updateUserById(userId, { password: initial });
+    if (changed.error) return reply(201, { registration, temporaryPassword: password });
+    const flagged = await admin.rpc("account_update", { ...base, p_user: userId, p_action: "force_password_change" });
+    if (flagged.error) {
+      // sem a exigência de troca, a senha previsível não pode ficar
+      await admin.auth.admin.updateUserById(userId, { password: temporaryPassword() });
+      await admin.rpc("account_update", { ...base, p_user: userId, p_action: "force_password_change" });
+      return reply(400, { error: "Cadastrado sem senha; use “Nova senha” na aba Alunos" });
+    }
+    return reply(201, { registration, temporaryPassword: initial });
   }
 
   if (b.action === "delete_admin" && b.userId) {

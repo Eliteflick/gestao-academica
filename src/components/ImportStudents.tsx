@@ -47,7 +47,7 @@ export default function ImportStudents({ classId, className, enrolled, onClose }
     catch { setError('Não foi possível gerar o PDF.') }
   }
 
-  // enquanto cria, não fecha; com senhas não salvas, pergunta antes
+  // enquanto cria, não fecha; sem o PDF baixado, pergunta antes
   const close = () => {
     if (step === 'running') return
     if (step === 'result' && done.length && !saved) return setLeaving(true)
@@ -59,7 +59,7 @@ export default function ImportStudents({ classId, className, enrolled, onClose }
       <div className="space-y-3">
         {step === 'pick' && (
           <>
-            <p className="text-sm">Arquivo <b>.txt</b> com um nome completo por linha. A matrícula e a senha de cada aluno são geradas automaticamente.</p>
+            <p className="text-sm">Arquivo <b>.txt</b> com um nome completo por linha. A matrícula é gerada automaticamente. A senha do primeiro acesso é a matrícula, @ e o ano (ex.: 20260001@2026).</p>
             <input type="file" accept=".txt,text/plain" aria-label="Arquivo com os nomes" onChange={read} className="field" />
             {list && (
               <>
@@ -74,7 +74,7 @@ export default function ImportStudents({ classId, className, enrolled, onClose }
         {step === 'running' && <p role="status">Criando… {done.length + failed.length} de {list!.names.length}. Não feche esta página.</p>}
         {step === 'result' && (
           <>
-            <Alert kind="info">{done.length} aluno(s) cadastrado(s). As senhas aparecem <b>só agora</b>: baixe o PDF e entregue a cada um. A senha é trocada no primeiro acesso.</Alert>
+            <Alert kind="info">{done.length} aluno(s) cadastrado(s). A senha do primeiro acesso é <b>matrícula@ano</b> e o aluno cria outra ao entrar. Baixe o PDF para entregar os acessos.</Alert>
             {!!failed.length && <Alert>Falharam: {failed.map((f) => `${f.name} (${f.reason})`).join('; ')}. Envie o arquivo de novo: quem já entrou é ignorado.</Alert>}
             {!!done.length && (
               <>
@@ -83,7 +83,7 @@ export default function ImportStudents({ classId, className, enrolled, onClose }
               </>
             )}
             {leaving
-              ? <><Alert>Você ainda não baixou o PDF. Ao fechar, as senhas não aparecem de novo.</Alert><Button variant="danger" className="w-full" onClick={onClose}>Fechar sem baixar</Button></>
+              ? <><Alert>Você ainda não baixou o PDF com os acessos.</Alert><Button variant="danger" className="w-full" onClick={onClose}>Fechar sem baixar</Button></>
               : <Button variant="ghost" className="w-full" onClick={close}>Fechar</Button>}
           </>
         )}

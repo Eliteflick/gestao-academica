@@ -145,6 +145,7 @@ function NewStudent({ onClose, onCreated }: { onClose: () => void; onCreated: (p
         <Alert kind="info">Use apenas dados fictícios neste protótipo.</Alert>
         <Field label="Nome completo" error={errors.fullName?.message}><input className="field" {...register('fullName')} /></Field>
         <Field label="Matrícula" error={errors.registration?.message}><input className="field" {...register('registration')} /></Field>
+        <p className="text-sm text-[#5d6477]">Senha do primeiro acesso: matrícula, @ e o ano. O aluno cria outra ao entrar.</p>
         <Field label="E-mail pessoal ou do responsável (opcional)" error={errors.email?.message}><input className="field" type="email" {...register('email')} /></Field>
         <Field label="Data de nascimento (opcional)"><input className="field" type="date" {...register('birthDate')} /></Field>
         {error && <Alert>{error}</Alert>}
