@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { callFunction, ok, supabase } from '../lib/supabase'
 import { can, useMe } from '../contexts/Auth'
 import { byName, roleLabel } from '../domain/grades'
-import { AccountActions, TempPassword } from '../components/Accounts'
+import { TeamActions, TempPassword } from '../components/Accounts'
 import { Alert, Badge, Button, Card, Field, Header, Modal, State, Table } from '../components/ui'
 
 type Member = { user_id: string; role: string; profiles: { full_name: string; account_status: string } }
@@ -85,10 +85,10 @@ export default function Team() {
                     {m.role === 'teacher' && <span className="block text-xs text-[#5d6477]">Valem só nas turmas em que leciona</span>}
                   </>}</td>
                   <td>{m.profiles.account_status === 'active' ? <Badge tone="green">Ativa</Badge> : <Badge tone="red">Bloqueada</Badge>}</td>
-                  <td>{manageable && <AccountActions userId={m.user_id} blocked={m.profiles.account_status !== 'active'} canBlock={can(me, 'block_users')}
-                    onPassword={(value) => setPassword({ user: m.profiles.full_name, value })} onDone={() => q.refetch()} />}
-                    {me.role === 'master' && m.role === 'admin' && <button className="mt-1 text-sm font-bold text-red-700 underline" onClick={() => { setError(''); setRemoving(m) }}>Excluir</button>}
-                    {m.role === 'admin' && m.user_id !== me.id && q.data.withMfa.has(m.user_id) && <button className="mt-1 block text-sm font-bold text-red-700 underline" onClick={() => { setError(''); setNotice(''); setResetting(m) }}>Remover autenticador</button>}</td>
+                  <td><TeamActions userId={m.user_id} name={m.profiles.full_name} blocked={m.profiles.account_status !== 'active'} canAccount={manageable} canBlock={can(me, 'block_users')}
+                    onRemoveMfa={m.role === 'admin' && m.user_id !== me.id && q.data.withMfa.has(m.user_id) ? () => { setError(''); setNotice(''); setResetting(m) } : undefined}
+                    onDelete={me.role === 'master' && m.role === 'admin' ? () => { setError(''); setRemoving(m) } : undefined}
+                    onPassword={(value) => setPassword({ user: m.profiles.full_name, value })} onDone={() => q.refetch()} /></td>
                 </tr>
               )
             })}
