@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { BarChart3, CalendarCheck, PencilLine } from 'lucide-react'
+import { BarChart3, CalendarCheck, Megaphone, PencilLine } from 'lucide-react'
 import { ok, supabase } from '../lib/supabase'
 import { isStaff, useMe } from '../contexts/Auth'
 import { useClasses } from '../lib/queries'
 import { roleLabel } from '../domain/grades'
-import { Card, Header, State } from '../components/ui'
+import { Button, Card, Header, Modal, State } from '../components/ui'
+import SendAnnouncement from '../components/SendAnnouncement'
 import TeacherPanel from './TeacherPanel'
 
 async function countActive(table: 'students' | 'teachers' | 'subjects') {
@@ -22,6 +24,7 @@ function StaffDashboard() {
   const me = useMe()
   const staff = isStaff(me)
   const classes = useClasses()
+  const [announcing, setAnnouncing] = useState(false)
   const q = useQuery({
     queryKey: ['dashboard'], enabled: staff,
     queryFn: async () => {
@@ -34,7 +37,10 @@ function StaffDashboard() {
   const shortcuts = [['/notas', 'Lançar notas', PencilLine], ['/resultados', 'Médias e recuperação', BarChart3], ...(staff ? [['/encerramento', 'Encerrar períodos', CalendarCheck] as const] : [])] as const
   return (
     <>
-      <Header title={`Olá, ${me.name.split(' ')[0]}`} hint={roleLabel[me.role]} />
+      <Header title={`Olá, ${me.name.split(' ')[0]}`} hint={roleLabel[me.role]}>
+        {staff && <Button onClick={() => setAnnouncing(true)}><Megaphone className="mr-2 inline size-4" />Enviar aviso</Button>}
+      </Header>
+      {announcing && <Modal title="Enviar aviso" onClose={() => setAnnouncing(false)}><SendAnnouncement /></Modal>}
       {staff && <State q={q} />}
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(([label, value]) => <Card key={label}><p className="text-sm font-bold text-[#5d6477]">{label}</p><p className="font-display text-4xl font-semibold">{value}</p></Card>)}
