@@ -28,6 +28,7 @@ $('.prev').addEventListener('click', () => go(current() - 1))
 $('.next').addEventListener('click', () => go(current() + 1))
 if (!calm) setInterval(() => { if (!hero.matches(':hover, :focus-within') && !document.hidden) go(current() + 1) }, 6000)
 
-const posts = $<HTMLElement>('.posts')
-document.querySelectorAll<HTMLButtonElement>('.nav2').forEach(b => b.addEventListener('click', () =>
-  posts.scrollBy({ left: Number(b.dataset.dir) * posts.clientWidth * 0.9, behavior: calm ? 'auto' : 'smooth' })))
+document.querySelectorAll<HTMLButtonElement>('.nav2').forEach(b => b.addEventListener('click', () => {
+  const row = document.getElementById(b.dataset.row!)!
+  row.scrollBy({ left: Number(b.dataset.dir) * row.clientWidth * 0.9, behavior: calm ? 'auto' : 'smooth' })
+}))

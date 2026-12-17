@@ -25,11 +25,9 @@ button{font:inherit;cursor:pointer}
 .slide.cta{display:flex;align-items:center;padding:0 9vw;background:linear-gradient(120deg,var(--dark),var(--brand) 60%,#a3202f)}
 .slide.cta::after{content:"";position:absolute;right:8vw;top:50%;translate:0 -50%;width:min(28vw,340px);aspect-ratio:1;border:22px solid var(--sun);box-shadow:36px 36px 0 -2px var(--blue);opacity:.9}
 .slide.cta div{position:relative;z-index:1;max-width:36rem}
-.slide h1{font-size:clamp(2rem,5vw,3.6rem);margin:.4rem 0 1rem}
+.slide h1,.slide h2{font-size:clamp(2rem,4.6vw,3.4rem);margin:.4rem 0 1rem}
 .eyebrow{color:var(--sun);font-weight:700;font-size:1.25rem}
 .actions{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.6rem}
-.slide.photo img{width:100%;height:100%;object-fit:contain;background:#14102a}
-.slide.photo p{position:absolute;left:5vw;bottom:3.4rem;max-width:90vw;background:rgb(63 10 18/.9);padding:.6rem 1.1rem;border-left:6px solid var(--sun);font:700 1.3rem "Fraunces Variable",serif}
 .nav{position:absolute;top:50%;translate:0 -50%;width:2.8rem;height:2.8rem;border-radius:50%;border:0;background:rgb(255 255 255/.85);color:var(--dark);font-size:1.7rem;line-height:1}
 .prev{left:.8rem}.next{right:.8rem}
 .dots{position:absolute;bottom:1rem;left:0;right:0;display:flex;justify-content:center;gap:.5rem}
@@ -47,7 +45,7 @@ h2{font-size:clamp(1.7rem,3.5vw,2.4rem);margin-bottom:.6rem}
 .nav2{width:2.6rem;height:2.6rem;margin-left:.4rem;border-radius:50%;border:2px solid var(--sun);background:none;color:var(--sun);font-size:1.5rem;line-height:1}
 .posts{display:flex;gap:1.2rem;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:1rem;margin-bottom:1.5rem}
 .post{flex:0 0 min(340px,85vw);scroll-snap-align:start;background:#fff;color:var(--dark);border-radius:.6rem;overflow:hidden;display:flex;flex-direction:column}
-.post h3{padding:.8rem 1rem;font-size:1.1rem}
+.post h4{font-family:"Fraunces Variable",Georgia,serif;padding:.8rem 1rem;font-size:1.1rem}
 .post iframe{width:100%;height:560px;border:0;background:#eee}
 .post a{padding:.7rem 1rem;font-weight:700}
 .contact{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr));gap:2rem}
@@ -55,7 +53,23 @@ h2{font-size:clamp(1.7rem,3.5vw,2.4rem);margin-bottom:.6rem}
 .map{width:100%;min-height:22rem;height:100%;border:0;border-radius:.6rem}
 footer{background:var(--brand);color:#fff;text-align:center;padding:2rem 1rem;font-size:.95rem}
 footer a{color:var(--sun);font-weight:700}
+.slide.art{display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:3vw;padding:2rem 9vw 3rem;overflow:hidden;background:var(--dark)}
+.slide.art .bg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(18px) saturate(1.2);opacity:.55}
+.slide.art::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(95deg,rgb(63 10 18/.96) 35%,rgb(134 16 31/.7) 65%,rgb(35 42 124/.55))}
+.slide.art .copy{position:relative;z-index:2}
+.frame{position:relative;z-index:2;justify-self:center;height:100%;min-height:0;aspect-ratio:3/4;max-width:100%;border:10px solid var(--sun);box-shadow:22px 22px 0 var(--blue);rotate:2deg;overflow:hidden}
+.frame img{width:100%;height:100%;object-fit:cover;filter:saturate(1.18) contrast(1.06) brightness(1.04)}
+.slide.flip .frame{order:-1;rotate:-2deg;aspect-ratio:1;height:auto;width:100%}
+.slide.flip{grid-template-columns:.95fr 1.05fr}
+.sub{font-size:1.5rem}
+.hint{margin-bottom:.8rem;font-size:.95rem;opacity:.85}
+.feed{display:block;width:100%;max-width:720px;height:calc(min(720px,100vw - 2.5rem) * .667 + 215px);border:0;border-radius:.6rem;background:#fff;margin-bottom:2.5rem}
+.head h3{font-size:1.5rem}
+.head{margin-bottom:.8rem}
 @media (max-width:760px){
+  .slide.art,.slide.flip{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:1rem;padding:1.5rem 1.5rem 3.5rem;height:640px}
+  .slide.art h1,.slide.art h2{font-size:1.9rem}
+  .slide.art .frame,.slide.flip .frame{order:0;width:auto;height:100%;aspect-ratio:3/4;box-shadow:12px 12px 0 var(--blue)}
   .burger{display:block}
   #menu{display:none;width:100%;flex-direction:column;align-items:flex-start;gap:.9rem;padding:.5rem 0}
   #menu.open{display:flex}
