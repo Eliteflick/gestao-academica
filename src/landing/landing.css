@@ -79,3 +79,4 @@ footer a{color:var(--sun);font-weight:700}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .seal{position:absolute;right:calc(8vw + min(14vw,170px));top:50%;translate:50% -50%;z-index:1;width:min(18vw,220px);aspect-ratio:1;object-fit:contain;background:#fff;border-radius:50%;padding:1rem}
 @media (max-width:760px){.seal{display:none}}
+.nav,.dots{z-index:3}
