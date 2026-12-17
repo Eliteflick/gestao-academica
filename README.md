@@ -2,7 +2,8 @@
 
 Sistema de notas, médias e boletins para Ensino Fundamental. **Somente dados fictícios.**
 
-Site: https://eliteflick.github.io/gestao-academica/
+Vitrine: https://eliteflick.github.io/gestao-academica/  
+Sistema: https://eliteflick.github.io/gestao-academica/sistema/
 
 ## Telas
 Login (aluno por matrícula, equipe por e-mail), primeiro acesso, segundo fator para administradores,

@@ -64,7 +64,7 @@ export default function Login() {
         </form>
         {forgot !== null && <ForgotPassword initial={forgot} onClose={() => setForgot(null)} />}
       </main>
-      <p className="mt-6 text-center text-sm text-[#5d6477]">Notas, médias e boletins em um só lugar.<br />Protótipo com dados fictícios</p>
+      <p className="mt-6 text-center text-sm text-[#5d6477]">Notas, médias e boletins em um só lugar.<br />Protótipo com dados fictícios<br /><a href="../" className="font-bold text-brand underline">Voltar ao site do colégio</a></p>
     </div>
   )
 }
